@@ -85,7 +85,7 @@ compiler=['javac','--release','21'] if 'ECJ' not in os.environ else ['java','-ja
 subprocess.run(compiler+['-encoding','UTF-8','-d',str(root),*map(str,root.glob('*.java'))],check=True)
 def run(main):
     return subprocess.check_output(['java','-ea','-cp',str(root),'com.example.pvpkit.'+main],text=True,cwd=root)
-print(run('Check').strip())
+subprocess.run(['java','-ea','-cp',str(root),'com.example.pvpkit.Check'],cwd=root,check=True)
 scenes=[]
 for line in run('Export').splitlines():
     if line.startswith('@'):
