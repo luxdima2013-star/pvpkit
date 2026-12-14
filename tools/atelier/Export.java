@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 import static com.example.pvpkit.SkyPlaza.*;
 
 class Export {
-// KIOSKS
+
     static void dump(String title,ServerWorld w,int y0) {
         System.out.println("@"+title);
         w.map.entrySet().stream()
@@ -22,19 +22,69 @@ class Export {
         make.accept(new Structures.Site(world,new BlockPos(0,0,0),Direction.S));
         dump(title,world,0);
     }
-    public static void main(String[] args) {
-        var harbour=Harbour.build();
-        Batch.verify(harbour);
-        for(int z=-16;z<=7;z++)for(int y=3;y<=4;y++)assert harbour.getBlockState(new BlockPos(0,y,z)).isAir();
-        dump("Эскиз · Рыбацкая бухта", harbour,0);
+    static void walk(ServerWorld w) {
+        var seen=new HashSet<BlockPos>();
+        var next=new ArrayDeque<BlockPos>();
+        next.add(new BlockPos(0,FLOOR+3,0));
+        while(!next.isEmpty()){
+            var p=next.remove();
+            if(Math.abs(p.x())>25 || Math.abs(p.z())>21 || seen.contains(p))continue;
+            var ground=w.getBlockState(p.add(0,-1,0));
+            if(ground.isAir() || ground.isOf(Blocks.WATER) || !w.getBlockState(p).isAir()
+                || !w.getBlockState(p.add(0,1,0)).isAir())continue;
+            seen.add(p);
+            for(var d:List.of(Direction.N,Direction.E,Direction.S,Direction.W))next.add(p.offset(d));
+        }
+        for(int[] post:Port.POSTS){
+            var p=new BlockPos(post[0],FLOOR+post[1],post[2]);
+            assert w.getBlockState(p).isOf(Blocks.SEA_LANTERN);
+            assert seen.stream().anyMatch(a->Math.abs(p.x()-a.x())+Math.abs(p.z()-a.z())==1):p;
+        }
+        for(int x:new int[]{-2,0,2})assert seen.contains(new BlockPos(x,FLOOR+3,2));
+        for(int x:new int[]{-8,8})assert seen.contains(new BlockPos(x,FLOOR+3,-4));
+        for(var e:w.map.entrySet())if(e.getValue().isOf(Blocks.WATER)){
+            for(var d:List.of(Direction.N,Direction.E,Direction.S,Direction.W))
+                assert !w.getBlockState(e.getKey().offset(d)).isAir():e.getKey();
+        }
+    }
+    public static void main(String[] args) throws Exception {
         var w=new ServerWorld();
-        new SkyPlaza(w,0,0).build();
-        kiosks(w);
-        assert w.getBlockState(new BlockPos(-2,FLOOR+1,-3)).isOf(Blocks.CRAFTING_TABLE);
+        var plaza=new SkyPlaza(w,0,0);
+        plaza.begin();
+        int ticks=1;
+        while(!plaza.advance(350))ticks++;
+        System.err.println("Spawn batches: "+ticks);
+        assert plaza.ready();
+        Batch.verify(w);
+        assert w.getBlockState(new BlockPos(-2,FLOOR+3,3)).isOf(Blocks.CRAFTING_TABLE);
         for(int x=-R;x<=R;x++)for(int z=-R;z<=R;z++)
             assert !w.getBlockState(new BlockPos(x,FLOOR,z)).isAir();
-        for(int y=1;y<=2;y++) assert w.getBlockState(new BlockPos(0,FLOOR+y,0)).isAir();
-        dump("Спавн · Небесная площадь",w,FLOOR);
+        for(int y=3;y<=4;y++) assert w.getBlockState(new BlockPos(0,FLOOR+y,0)).isAir();
+        walk(w);
+        var previous=new ServerWorld();
+        var field=SkyPlaza.class.getDeclaredField("legacy");
+        field.setAccessible(true);
+        ((Map<BlockPos,Block>)field.get(plaza)).forEach((pos,b)->previous.map.put(pos,b.getDefaultState()));
+        var custom=new BlockPos(26,FLOOR+6,25);
+        previous.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var migration=new SkyPlaza(previous,0,0);
+        migration.begin();
+        migration.advance(13000);
+        new SkyPlaza(previous,0,0).build();
+        assert previous.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
+        for(var e:w.map.entrySet())assert previous.getBlockState(e.getKey()).equals(e.getValue()):e;
+        walk(previous);
+        var harbour=new ServerWorld();
+        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=26 && Math.abs(p.z())<=21 &&
+                (p.y()>FLOOR || Math.hypot(p.x()/26.,p.z()/22.)<=1))harbour.map.put(p,b);});
+        dump("Бухта MIROK · центр",harbour,FLOOR);
+        dump("Бухта · весь спавн",w,FLOOR);
 // PLANS
+        String[] maps={"Колизей","Руины","Бастион"};
+        for(int i=0;i<3;i++){
+            var arena=new ServerWorld();
+            ArenaMaps.build(i,arena,0,0);
+            dump("Дуэль · "+maps[i],arena,ArenaMaps.FY);
+        }
     }
 }

@@ -11,17 +11,14 @@ bundle=zipfile.ZipFile(archive)
 def read(name):
     return bundle.read('pvpkit/src/main/java/com/example/pvpkit/'+name+'.java').decode()
 menu=read('BuildMenu')
-hub=read('Hub')
-kiosk=hub[hub.index('    private static void kioskBlock'):hub.index('    private static boolean prepare()')]
-kiosk=kiosk.replace('data.x','0').replace('data.z','0')
 catalog=menu[menu.index('        add(0,'):menu.index('        add(3,')]
 plans=re.findall(r'add\([012], Items\.\w+, ("[^"]+"), Formatting\.\w+,\s*(?:\d+,\s*){5}(.+?),\s*"',catalog,re.S)
 assert len(plans)==len(re.findall(r'\badd\(',catalog)), 'Update catalog parser'
 calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
-export=(base/'Export.java').read_text().replace('// KIOSKS',kiosk).replace('// PLANS',calls)
+export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
-src=export+(base/'Harbour.java').read_text()
-for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','JumpCourse','Simple']:
+src=export
+for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple']:
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
@@ -36,7 +33,7 @@ for k,t in [('Blocks','Block'),('Items','Item'),('Properties','String')]:
     stubs+='}\n'
 stubs+="""
 record Block(String name) {
-    static int NOTIFY_ALL,NOTIFY_LISTENERS;
+    static int NOTIFY_ALL,NOTIFY_LISTENERS,FORCE_STATE,SKIP_DROPS;
     BlockState getDefaultState(){return new BlockState(this,null);}
 }
 record BlockState(Block b,Direction dir) {
@@ -58,6 +55,7 @@ enum Direction {
     Direction getOpposite(){return values()[(ordinal()+2)%4];}
 }
 record BlockPos(int x,int y,int z) {
+    int getX(){return x;} int getY(){return y;} int getZ(){return z;}
     BlockPos add(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}
     BlockPos offset(Direction d){return add(d.x,0,d.z);}
 }
@@ -79,7 +77,7 @@ class FarmlandBlock { static int MOISTURE; }
 class Arena { static int SPAWN=17; }
 """
 (root/'Stubs.java').write_text(stubs)
-for name in ['Check.java','Harbour.java','Batch.java']:
+for name in ['Check.java','Batch.java']:
     shutil.copy(base/name,root)
 compiler=['javac','--release','21'] if 'ECJ' not in os.environ else ['java','-jar',str(Path(os.environ['ECJ']).resolve()),'-21','-nowarn']
 subprocess.run(compiler+['-encoding','UTF-8','-d',str(root),*map(str,root.glob('*.java'))],check=True)
