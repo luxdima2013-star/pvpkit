@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIROK · Мастерская</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1521;color:#f0f3f6;font:15px system-ui,sans-serif}
+main{width:min(100%,1080px);margin:auto;padding:16px;display:grid;gap:12px}
+header,section,label{display:flex;align-items:center;gap:9px}header{justify-content:space-between}
+strong{color:#7fe8cc;letter-spacing:3px}small,#stats,footer{font-size:13px;color:#a0b6ca}
+button,select{font:inherit;background:#203349;color:inherit;border:1px solid #35485b;border-radius:11px;min-height:44px;padding:8px 13px}
+button{cursor:pointer;touch-action:manipulation}button:active,button.active{background:#72e9c5;color:#142532}
+select{flex:1;min-width:0;font-weight:600}canvas{width:100%;height:clamp(280px,53dvh,670px);display:block;touch-action:none;background:radial-gradient(ellipse at 50% 40%,#2c4760,#122435 76%);border-radius:18px;cursor:grab}
+section{flex-wrap:wrap}label{flex:1}input{flex:1;min-width:60px;accent-color:#72e9c5}output{min-width:35px;font-variant-numeric:tabular-nums}
+footer{line-height:1.55}#stats{flex:1}#controls button{flex:auto}
+@media(max-width:550px){main{padding:10px;gap:9px}button{padding:7px 10px}#controls{gap:5px}canvas{height:48dvh}footer{font-size:12px}}
+</style>
+<main>
+<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 01</small></header>
+<section><button id="prev" aria-label="Предыдущая">‹</button><select id="models" aria-label="Постройка"></select><button id="next" aria-label="Следующая">›</button></section>
+<canvas id="view"></canvas>
+<section id="controls">
+<button id="turnL" aria-label="Влево">↶</button><button id="turnR" aria-label="Вправо">↷</button>
+<button id="plan">Сверху</button><button id="minus">−</button><button id="plus">+</button><button id="reset">Сброс</button>
+</section>
+<section><label>Срез Y<input id="slice" type="range" aria-label="Верхний слой"></label><output id="yval"></output>
+<button id="only">Один слой</button></section>
+<section><span id="stats"></span><button id="png">Снять PNG</button></section>
+<footer>Перетащи модель пальцем. Стрелки под ней поворачивают вид. Для осмотра комнат опусти срез. Размеры указаны в блоках по X × Z × Y. Условные материалы, без невидимых барьеров и глубоких земляных опор.</footer>
+</main>
+<script>
+const scenes=/*DATA*/[];
+const el=id=>document.getElementById(id),canvas=el('view'),ctx=canvas.getContext('2d'),sel=el('models'),slice=el('slice');
+scenes.forEach((s,i)=>sel.add(new Option(s.name,i)));
+let index=0,turn=0,zoom=1,plan=false,only=false,dx=0,dy=0,bounds,queued=false;
+function refresh(){
+ if(queued)return;
+ queued=true; requestAnimationFrame(()=>{queued=false;draw()})
+}
+function choose(n){
+ index=(n+scenes.length)%scenes.length;sel.value=index;
+ const blocks=scenes[index].blocks;
+ bounds=[0,1,2].map(i=>{const a=blocks.map(b=>b[i]);return [Math.min(...a),Math.max(...a)]});
+ slice.min=bounds[1][0];slice.max=bounds[1][1];slice.value=slice.max;
+ turn=0;zoom=1;plan=only=false;dx=dy=0;refresh()
+}
+const colors=[
+ [/SEA_LANTERN|SOUL_LANTERN/,0xadffff],[/LANTERN|SHROOMLIGHT|TORCH|GLOWSTONE|FIRE/,0xffc566],
+ [/WATER/,0x3288b4],[/EMERALD/,0x28d194],[/GOLD|HAY_|YELLOW|BAMBOO/,0xe7a545],
+ [/DARK_PRISMARINE/,0x286065],[/OXIDIZED|PRISMARINE|CYAN/,0x389992],
+ [/GLASS|ICE/,0xa7dded],[/GRASS|MOSS|LILY|AZALEA/,0x78a656],[/CHERRY_LEAVES/,0xf487a4],
+ [/LEAVES|CACTUS/,0x296750],[/PINK|CHERRY/,0xf9acaa],[/BRICKS$|BRICK_/,0x969da4],
+ [/DEEPSLATE|BLACKSTONE|OBSIDIAN|BASALT/,0x434258],[/RED|MANGROVE|POPPY/,0xbf4937],
+ [/WHITE_TERRACOTTA|SANDSTONE|BIRCH/,0xf3d9b2],[/QUARTZ|WHITE|SNOW/,0xf9f6e8],
+ [/PURPUR|AMETHYST|PURPLE/,0xad81d7],[/DARK_OAK/,0x603e33],[/LOG|SPRUCE/,0x875741],
+ [/OAK|PLANK|CHEST|BARREL|BOOK|CRAFT/,0xca9053],[/STONE|ANDESITE|IRON|FURNACE/,0x95969f],
+ [/ACACIA|ORANGE/,0xe8814b],[/BLUE/,0x408ad6],[/BLACK/,0x363342]
+];
+function paint(name){
+ let c=name==='BRICKS'?0xb55e49:name.includes('DEEPSLATE')?0x484658:(colors.find(a=>a[0].test(name))||[0,0x956a51])[1];
+ return [1,.83,.62].map(f=>'rgb('+[16,8,0].map(k=>Math.floor((c>>k&255)*f)).join(',')+')')
+}
+function draw(){
+ const scene=scenes[index],y=+slice.value,scale=Math.min(2,window.devicePixelRatio||1);
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
+ const mid=bounds.map(([a,b])=>(a+b+1)/2),[sx,sy,sz]=bounds.map(([a,b])=>b-a+1);
+ const U=plan?1:.866,V=plan?1:.5,H=plan?0:.866;
+ const size=zoom*(index===0&&!plan?1.13:.91)*Math.min(w/(plan?(turn%2?sz:sx):U*(sx+sz)),h/(plan?(turn%2?sx:sz):V*(sx+sz)+H*sy));
+ ctx.translate(w/2+dx,h/2+dy-(index===0&&!plan&&!only?size*5:0));ctx.scale(size,size);
+ let list=[],occupied=new Set();
+ const key=(a,b,c)=>(a*1024+b)*1024+c;
+ for(let [x,j,z,id,face] of scene.blocks){
+   if(j>y||only&&j!==y)continue;
+   for(let t=0;t<turn;t++)[x,z]=[-z-1,x];
+   list.push([x,j,z,id,face]);occupied.add(key(x,j,z))
+ }
+ let [mx,my,mz]=mid;
+ for(let t=0;t<turn;t++)[mx,mz]=[-mz,mx];
+ if(only)my=y+.5;
+ list.sort(([x,j,z],[a,b,c])=>plan?j-b:j-b-x+a-z+c);
+ const inks=scene.palette.map(paint);
+ ctx.lineWidth=Math.min(.04,.55/size);ctx.strokeStyle='#08192b44';
+ function poly(color,...p){
+   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(p[0],p[1]);
+   for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);
+   ctx.closePath();ctx.fill();ctx.stroke()
+ }
+ for(let [x,j,z,id,face] of list){
+   let name=scene.palette[id],ink=inks[id];
+   let u=x-mx,v=z-mz,k=j-my;
+   let short=/SLAB|BED$|CARPET|TORCH|LANTERN$|FENCE|FLOWER|LILY|POPPY|STAIRS/.test(name)&&name!=='SEA_LANTERN';
+   let top=only||short||!occupied.has(key(x,j+1,z));
+   let left=short||!occupied.has(key(x-1,j,z)),right=short||!occupied.has(key(x,j,z-1));
+   if(!top&&(plan||!left&&!right))continue;
+   function box(a,b,d,e,low,high){
+      if(plan){
+        ctx.fillStyle=ink[0];ctx.fillRect(u+a,v+b,d,e);ctx.strokeRect(u+a,v+b,d,e);return
+      }
+      const A=U*(u+a-v-b),B=-V*(u+a+v+b)-H*(k+high),D=U*d,E=U*e,P=V*d,Q=V*e,T=(high-low)*H;
+      if(left)poly(ink[2],A,B,A-E,B-Q,A-E,B-Q+T,A,B+T);
+      if(right)poly(ink[1],A,B,A+D,B-P,A+D,B-P+T,A,B+T);
+      if(top)poly(ink[0],A,B,A+D,B-P,A+D-E,B-P-Q,A-E,B-Q);
+   }
+   if(name.endsWith('STAIRS')&&face>=0){
+      let dir=(face+turn)%4;
+      box(0,0,1,1,0,.5);box(dir===1?.5:0,dir===2?.5:0,dir%2?.5:1,dir%2?1:.5,.5,1)
+   }else{
+     let r=short&&/TORCH|LANTERN|FENCE|POPPY/.test(name)?.31:0;
+     box(r,r,1-2*r,1-2*r,0,/CARPET|LILY/.test(name)?.08:/SLAB|BED$/.test(name)?.5:r&& !name.includes('FENCE')?.62:1)
+   }
+ }
+ el('stats').textContent=sx+' × '+sz+' × '+sy+'   ·   '+list.length.toLocaleString('ru')+' блоков';
+ el('yval').textContent=y;
+ el('plan').classList.toggle('active',plan);el('only').classList.toggle('active',only)
+}
+sel.onchange=()=>choose(+sel.value);
+slice.oninput=refresh;
+el('prev').onclick=()=>choose(index-1);el('next').onclick=()=>choose(index+1);
+el('reset').onclick=()=>choose(index);
+el('plan').onclick=()=>{plan=!plan;dx=dy=0;refresh()};
+el('only').onclick=()=>{only=!only;refresh()};
+el('turnL').onclick=()=>{turn=(turn+3)%4;refresh()};
+el('turnR').onclick=()=>{turn=(turn+1)%4;refresh()};
+function mag(f){zoom=Math.min(6,Math.max(.5,zoom*f));refresh()}
+el('plus').onclick=()=>mag(1.3);el('minus').onclick=()=>mag(1/1.3);
+let drag;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy]};
+canvas.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];refresh()}};
+canvas.onlostpointercapture=()=>drag=null;
+el('png').onclick=()=>{
+ const link=document.createElement('a');link.download='mirok-'+index+'-Y'+slice.value+'.png';
+ link.href=canvas.toDataURL();link.click()
+};
+window.onresize=refresh;choose(0);
+</script></html>
