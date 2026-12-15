@@ -5,6 +5,42 @@ class Landings {
  static JumpCourse.Contact at(JumpCourse c,int i,double x,double y,double z,boolean ground,double last) {
    return c.contact(i,x-.3,x+.3,y,z-.3,z+.3,ground,last);
  }
+ static boolean packet(JumpCourse.Landing motion,JumpCourse.Pad pad,double x,double y,double z,boolean ground){
+   return motion.sample(pad,x-.3,x+.3,y,z-.3,z+.3,ground);
+ }
+ static void sprint(JumpCourse.Pad p,int delta){
+   var m=new JumpCourse.Landing();
+   double x=(p.x0()+p.x1())*.5,y=p.top(),z=(p.z0()+p.z1())*.5;
+   // Last two samples of a vanilla jump before a landing one block up, level or down.
+   double low=delta==1?.02442:delta==0?.1213:.16214;
+   double high=delta==1?.17676:delta==0?.4952:.67647;
+   m.reset(x-.6,y+high,z);
+   assert !packet(m,p,x-.3,y+low,z,false);
+   assert !packet(m,p,x-.3,y+low,z,false); // duplicate end-of-tick sample
+   assert packet(m,p,x+.4,y+.4199999869,z,false);
+   assert !packet(m,p,x+.4,y+.4199999869,z,false);
+   for(int side:new int[]{-1,1}){
+     double edge=side<0?p.x0():p.x1();
+     m.reset(edge+side*.24,y+low,z);
+     assert packet(m,p,edge+side*.53,y,z,true);
+     m.reset(edge+side*.24,y+low,z);
+     assert !packet(m,p,edge+side*.53,y,z,false);
+     m.reset(edge+side*.34,y+low,z);
+     assert !packet(m,p,edge+side*.53,y,z,true);
+   }
+   m.reset(x,y+high,z);
+   assert !packet(m,p,x,y+low,z,false);
+   assert !packet(m,p,x+.3,y-.3,z,false); // continued falling
+   assert !packet(m,p,x+.5,y+.42,z,false);
+   m.reset(x,y+high,z+4);
+   assert !packet(m,p,x,y+low,z+4,false);
+   assert !packet(m,p,x,y+.42,z+4,false); // bounce outside the pad
+   m.reset(x,y+high,z);
+   assert !packet(m,p,x,y+low,z,false);
+   assert !packet(m,p,x+2,y+.42,z,false); // implausibly large displacement
+   m.reset(x,y+low,z);
+   assert !packet(m,p,x+.3,y+.42,z,false); // no descent
+ }
  public static void main(String[] args) {
    int jumps=0,edges=0;
    for(int id=1;id<=31;id++) {
@@ -19,6 +55,7 @@ class Landings {
      for(int i=0;i<c.length();i++){
        jumps++;
        var from=c.pad(i); var to=c.pad(i+1);
+       sprint(to,to.top()-from.top());
        for(int a=to.x0();a<to.x1();a++)for(int b=to.z0();b<to.z1();b++){
          assert !w.getBlockState(new BlockPos(a,to.top()-1,b)).isAir();
          for(int j=0;j<3;j++)assert w.getBlockState(new BlockPos(a,to.top()+j,b)).isAir();
@@ -51,6 +88,6 @@ class Landings {
      var result=at(c,0,x,FLOOR+s.y()+1,z,true,FLOOR+s.y()+1.2);
      assert result==(d==0?WAIT:ADVANCE):d+" "+result;
    }
-   System.out.println("OK "+jumps+" jumps / "+edges+" edge checks, 31 tracks, previous map upgrade and first landing");
+   System.out.println("OK "+jumps+" sprint jumps / "+edges+" edge checks, 31 tracks, previous map upgrade and first landing");
  }
 }
