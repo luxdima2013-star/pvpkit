@@ -77,13 +77,14 @@ class FarmlandBlock { static int MOISTURE; }
 class Arena { static int SPAWN=17; }
 """
 (root/'Stubs.java').write_text(stubs)
-for name in ['Check.java','Batch.java']:
+for name in ['Check.java','Batch.java','Landings.java']:
     shutil.copy(base/name,root)
 compiler=['javac','--release','21'] if 'ECJ' not in os.environ else ['java','-jar',str(Path(os.environ['ECJ']).resolve()),'-21','-nowarn']
 subprocess.run(compiler+['-encoding','UTF-8','-d',str(root),*map(str,root.glob('*.java'))],check=True)
 def run(main):
     return subprocess.check_output(['java','-ea','-cp',str(root),'com.example.pvpkit.'+main],text=True,cwd=root)
 subprocess.run(['java','-ea','-cp',str(root),'com.example.pvpkit.Check'],cwd=root,check=True)
+print(run('Landings').strip())
 scenes=[]
 for line in run('Export').splitlines():
     if line.startswith('@'):
