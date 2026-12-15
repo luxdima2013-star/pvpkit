@@ -18,7 +18,7 @@ calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
 export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
 src=export
-for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple']:
+for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves']:
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
@@ -60,6 +60,8 @@ record BlockPos(int x,int y,int z) {
     BlockPos offset(Direction d){return add(d.x,0,d.z);}
 }
 class ServerWorld {
+    ServerWorld getWorldBorder(){return this;}
+    boolean contains(BlockPos pos){return true;}
     int getTopYInclusive(){return 319;} int getTopY(int t,int x,int z){return 180;}
     Map<BlockPos,BlockState> map=new HashMap<>();
     void setBlockState(BlockPos p, BlockState b,int flag){map.put(p,b);}

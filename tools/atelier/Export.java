@@ -79,6 +79,36 @@ class Export {
                 (p.y()>FLOOR || Math.hypot(p.x()/26.,p.z()/22.)<=1))harbour.map.put(p,b);});
         dump("Бухта MIROK · центр",harbour,FLOOR);
         dump("Бухта · весь спавн",w,FLOOR);
+        var court=new ServerWorld();
+        var corner=new BlockPos(TrialCourt.X,Waves.FLOOR+1,TrialCourt.Z);
+        court.map.put(corner,Blocks.DIAMOND_BLOCK.getDefaultState());
+        assert TrialCourt.plan(court)==null && court.map.size()==1;
+        court.map.clear();
+        var build=TrialCourt.plan(court);
+        assert build!=null && build.pending();
+        assert build.advance(court) && court.map.size()==180;
+        build=TrialCourt.plan(court); // resume a partially built arena
+        while(build.pending()){
+            int before=court.map.size();
+            boolean ok=build.advance(court);
+            assert ok && court.map.size()-before<=180;
+        }
+        assert TrialCourt.ready(court);
+        int size=court.map.size();
+        assert !TrialCourt.plan(court).pending() && court.map.size()==size;
+        int r=Waves.RADIUS;
+        for(int i=-r;i<=r;i++)for(int j=-r;j<=r;j++){
+            assert !court.getBlockState(corner.add(i,-1,j)).isAir();
+            assert !court.getBlockState(corner.add(i,Waves.HEIGHT-1,j)).isAir();
+            if(Math.abs(i)==r || Math.abs(j)==r)for(int y=0;y<Waves.HEIGHT-1;y++)
+                assert !court.getBlockState(corner.add(i,y,j)).isAir();
+        }
+        for(int wave=1;wave<=10;wave++)for(int m=0;m<Waves.CAP;m++){
+            int[] spawn=Waves.spawn(wave,m);
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=0;k<3;k++)
+                assert court.getBlockState(corner.add(spawn[0]+i,k,spawn[1]+j)).isAir();
+        }
+        dump("Волны · Адмирал глубин",court,Waves.FLOOR);
 // PLANS
         String[] maps={"Колизей","Руины","Бастион"};
         for(int i=0;i<3;i++){
