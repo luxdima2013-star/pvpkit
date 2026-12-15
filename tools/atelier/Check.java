@@ -65,6 +65,26 @@ class Check {
         landmark("tea",d,13,13,9,Landmarks::teaHouse);
         landmark("mill",d,11,11,15,Landmarks::windmill);
         landmark("dome",d,15,15,13,Landmarks::observatory);
+        int shelves=0;
+        for(int x=-2;x<=2;x++)for(int l=-2;l<=2;l++){
+            int r=Math.max(Math.abs(x),Math.abs(l));
+            if(r==2 && at(7+x,l,0).isOf(Blocks.BOOKSHELF))shelves++;
+            if(r==1){free(7+x,l,0);free(7+x,l,1);}
+        }
+        check(shelves==15,"enchanting shelves");
+        for(int[] point:new int[][]{{7,0,6},{5,-1,5},{9,-2,7},{8,4,4},{3,2,5},{11,1,5}}){
+            int x=point[0],z=point[1],y=point[2];
+            check(!at(x,z,y).isAir(),"missing planet");
+            while(y<12 && at(x,z,y+1).isOf(Blocks.IRON_CHAIN))y++;
+            check(y<12 && !at(x,z,y+1).isAir(),"detached chain");
+        }
+        for(var t:List.of(Estates.OAK,Estates.BIRCH,Estates.DARK,Estates.CHERRY,
+                           Estates.STONE,Estates.JUNGLE,Estates.ACACIA,Estates.BAMBOO)){
+            init("cottage",d);
+            if(t==Estates.OAK)Structures.house(site);else Estates.cottage(site,t);
+            for(int l:new int[]{-4,4})check(!at(3,l,1).isAir(),"window garden");
+            for(int f=1;f<=2;f++){free(f,0,1);free(f,0,2);}
+        }
     }
     for(int i=0;i<3;i++){
         name="arena "+i;

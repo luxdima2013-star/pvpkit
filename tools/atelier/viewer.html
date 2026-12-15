@@ -43,6 +43,7 @@ function choose(n){
  turn=0;zoom=1;plan=only=false;dx=dy=0;refresh()
 }
 const colors=[
+ [/PEARLESCENT/,0xffd5fa],[/OCHRE/,0xffea92],[/VERDANT/,0xa7ffd9],[/CALCITE/,0xe7e5df],
  [/SEA_LANTERN|SOUL_LANTERN/,0xadffff],[/LANTERN|SHROOMLIGHT|TORCH|GLOWSTONE|FIRE/,0xffc566],
  [/WATER/,0x3288b4],[/EMERALD/,0x28d194],[/GOLD|HAY_|YELLOW|BAMBOO/,0xe7a545],
  [/DARK_PRISMARINE/,0x286065],[/OXIDIZED|PRISMARINE|CYAN/,0x389992],
@@ -87,7 +88,7 @@ function draw(){
  for(let [x,j,z,id,face] of list){
    let name=scene.palette[id],ink=inks[id];
    let u=x-mx,v=z-mz,k=j-my;
-   let short=/SLAB|BED$|CARPET|TORCH|LANTERN$|FENCE|FLOWER|LILY|POPPY|STAIRS/.test(name)&&name!=='SEA_LANTERN';
+   let short=/IRON_CHAIN|POTTED_|CANDLE|SLAB|BED$|CARPET|TORCH|LANTERN$|FENCE|FLOWER|LILY|POPPY|STAIRS/.test(name)&&name!=='SEA_LANTERN';
    let top=only||short||!occupied.has(key(x,j+1,z));
    let left=short||!occupied.has(key(x-1,j,z)),right=short||!occupied.has(key(x,j,z-1));
    if(!top&&(plan||!left&&!right))continue;
@@ -103,8 +104,10 @@ function draw(){
    if(name.endsWith('STAIRS')&&face>=0){
       let dir=(face+turn)%4;
       box(0,0,1,1,0,.5);box(dir===1?.5:0,dir===2?.5:0,dir%2?.5:1,dir%2?1:.5,.5,1)
+   }else if(name==='IRON_CHAIN'){
+     box(.44,.44,.12,.12,0,1)
    }else{
-     let r=short&&/TORCH|LANTERN|FENCE|POPPY/.test(name)?.31:0;
+     let r=short&&/POTTED_|CANDLE|TORCH|LANTERN|FENCE|POPPY/.test(name)?.31:0;
      box(r,r,1-2*r,1-2*r,0,/CARPET|LILY/.test(name)?.08:/SLAB|BED$/.test(name)?.5:r&& !name.includes('FENCE')?.62:1)
    }
  }
