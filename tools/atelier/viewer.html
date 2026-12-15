@@ -43,6 +43,8 @@ function choose(n){
  turn=0;zoom=1;plan=only=false;dx=dy=0;refresh()
 }
 const colors=[
+ [/RED_NETHER/,0x722535],[/RED_CONCRETE|RED_STAINED_GLASS/,0xbb2140],[/GILDED/,0x996c49],
+ [/BLACKSTONE/,0x39374d],[/BLACK_CONCRETE/,0x242334],[/GREEN_CONCRETE/,0x179463],[/LIME_CONCRETE/,0x99d864],
  [/LIGHT_BLUE_CONCRETE/,0x55caff],[/CUT_COPPER/,0xbb653c],[/ORANGE_TERRACOTTA/,0xc96a36],
  [/PEARLESCENT/,0xffd5fa],[/OCHRE/,0xffea92],[/VERDANT/,0xa7ffd9],[/CALCITE/,0xe7e5df],
  [/SEA_LANTERN|SOUL_LANTERN/,0xadffff],[/LANTERN|SHROOMLIGHT|TORCH|GLOWSTONE|FIRE/,0xffc566],
@@ -67,7 +69,7 @@ function draw(){
  const mid=bounds.map(([a,b])=>(a+b+1)/2),[sx,sy,sz]=bounds.map(([a,b])=>b-a+1);
  const U=plan?1:.866,V=plan?1:.5,H=plan?0:.866;
  const size=zoom*(index===0&&!plan?1.13:.91)*Math.min(w/(plan?(turn%2?sz:sx):U*(sx+sz)),h/(plan?(turn%2?sx:sz):V*(sx+sz)+H*sy));
- ctx.translate(w/2+dx,h/2+dy-(index===0&&!plan&&!only?size*5:0));ctx.scale(size,size);
+ ctx.translate(w/2+dx,h/2+dy-(index===0&&!plan&&!only?size*5:0));ctx.scale(plan?size:-size,size);
  let list=[],occupied=new Set();
  const key=(a,b,c)=>(a*1024+b)*1024+c;
  for(let [x,j,z,id,face] of scene.blocks){

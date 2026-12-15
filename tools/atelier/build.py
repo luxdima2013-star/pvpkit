@@ -18,7 +18,7 @@ calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
 export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
 src=export
-for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves']:
+for f in ['Structures','Estates','Landmarks','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall']:
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')

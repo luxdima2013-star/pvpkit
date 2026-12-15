@@ -28,13 +28,21 @@ class Export {
         next.add(new BlockPos(0,FLOOR+3,0));
         while(!next.isEmpty()){
             var p=next.remove();
-            if(Math.abs(p.x())>25 || Math.abs(p.z())>21 || seen.contains(p))continue;
+            if(Math.abs(p.x())>25 || Math.abs(p.z())>24 || seen.contains(p))continue;
             var ground=w.getBlockState(p.add(0,-1,0));
             if(ground.isAir() || ground.isOf(Blocks.WATER) || !w.getBlockState(p).isAir()
                 || !w.getBlockState(p.add(0,1,0)).isAir())continue;
             seen.add(p);
             for(var d:List.of(Direction.N,Direction.E,Direction.S,Direction.W))next.add(p.offset(d));
         }
+        assert seen.contains(new BlockPos(0,FLOOR+3,8));
+        assert seen.contains(new BlockPos(0,FLOOR+3,24));
+        for(int side:new int[]{-1,1}){
+            for(int z:new int[]{5,10,19})assert seen.contains(new BlockPos(side*2,FLOOR+3,z));
+            assert CasinoHall.table(side*2,3,6)==0 && CasinoHall.table(side*3,4,10)==3;
+            assert CasinoHall.table(side*3,3,19)==(side<0?1:2);
+        }
+        assert CasinoHall.table(0,3,13)==-1;
         for(int[] post:Port.POSTS){
             var p=new BlockPos(post[0],FLOOR+post[1],post[2]);
             assert w.getBlockState(p).isOf(Blocks.SEA_LANTERN);
@@ -74,11 +82,34 @@ class Export {
         assert previous.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
         for(var e:w.map.entrySet())assert previous.getBlockState(e.getKey()).equals(e.getValue()):e;
         walk(previous);
+        // Simulate an interrupted 3.23 upgrade including one custom block in the former town hall.
+        var old=new ServerWorld();
+        Port.plan().blocks.forEach((p,b)->old.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        old.map.put(new BlockPos(0,FLOOR-1,0),Blocks.LODESTONE.getDefaultState());
+        var changed=new BlockPos(4,FLOOR+4,8);
+        old.map.put(changed,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var patch=new SkyPlaza(old,0,0);
+        assert patch.previous();
+        patch.begin();
+        assert !patch.advance(1050) && patch.reserved();
+        patch=new SkyPlaza(old,0,0);
+        patch.build();
+        assert patch.ready() && old.getBlockState(changed).isOf(Blocks.DIAMOND_BLOCK);
+        var hall=new ServerWorld();
+        CasinoHall.plan().blocks.forEach((p,b)->{
+            BlockPos pos=p.add(0,FLOOR,0);
+            assert w.getBlockState(pos).isOf(b):pos;
+            if(!pos.equals(changed))assert old.getBlockState(pos).isOf(b):pos;
+            hall.map.put(p,b.getDefaultState());
+        });
+        walk(old);
+        System.err.println("Casino: 3.23 upgrade, paths and tables OK");
         var harbour=new ServerWorld();
-        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=26 && Math.abs(p.z())<=21 &&
+        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=26 && p.z()>=-21 && p.z()<=25 &&
                 (p.y()>FLOOR || Math.hypot(p.x()/26.,p.z()/22.)<=1))harbour.map.put(p,b);});
         dump("Бухта MIROK · центр",harbour,FLOOR);
         dump("Бухта · весь спавн",w,FLOOR);
+        dump("Ультра Додеп · 777",hall,0);
         var court=new ServerWorld();
         var corner=new BlockPos(TrialCourt.X,Waves.FLOOR+1,TrialCourt.Z);
         court.map.put(corner,Blocks.DIAMOND_BLOCK.getDefaultState());
