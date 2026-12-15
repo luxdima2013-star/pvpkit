@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 root=Path(__file__).resolve().parents[2]
-z=zipfile.ZipFile(root/'packs/mirok-harbor-1.zip')
+z=zipfile.ZipFile(root/'packs/mirok-harbor-2.zip')
 assert z.testzip() is None
 def img(path):
     im=Image.open(BytesIO(z.read(path)))
@@ -12,7 +12,11 @@ def img(path):
     return im
 def read(path):return json.loads(z.read(path))
 assert read('pack.mcmeta')['pack']['min_format']==[75,0]
-assert img('assets/minecraft/textures/entity/villager/type/plains.png').size==(64,64)
+assert not any('/villager/' in path for path in z.namelist())
+skin=img('assets/mirok/textures/entity/jamshut.png')
+assert skin.size==(64,64)
+for x,y,w,h in [(0,8,32,8),(16,20,24,12),(40,20,16,12),(32,52,16,12),(0,20,16,12),(16,52,16,12)]:
+    assert skin.crop((x,y,x+w,y+h)).getchannel('A').getextrema()==(255,255)
 tex=img('assets/minecraft/textures/gui/container/generic_54.png')
 assert tex.size==(512,512)
 sprites={}

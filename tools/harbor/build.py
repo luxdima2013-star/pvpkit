@@ -1,4 +1,4 @@
-"""Generate the original MIROK GUI, menu models and robe. Requires Pillow."""
+"""Generate the original MIROK GUI, menu models and captain skin. Requires Pillow."""
 from io import BytesIO
 from pathlib import Path
 import json, hashlib, zipfile
@@ -107,27 +107,52 @@ for x in [117,176,235]:cut(x-3,387,6,6,lemon,2)
 background=im
 png('assets/minecraft/textures/gui/container/generic_54.png',im)
 
-# VillagerModel outer jacket UV at (0,38), crossed sleeves at (40,38).
-# Leave head, nose, legs and profession layer intact.
+# Standalone wide player skin. Keep villager and player defaults untouched.
 canvas(64,64)
-for start,end in [(0,5),(6,13),(14,19),(20,27)]:
-    rect(start,44,end,61,'105466')
-    rect(start,44,end,48,'177e82')
-    rect(start,55,end,59,'123d57')
-    for j,c in [(50,navy),(51,'633d32'),(52,gold),(53,navy),(59,'168289'),(60,gold),(61,navy)]:
-        rect(start,j,end,j,c)
-    line(start,44,start,59,'10384d')
-rect(6,38,21,43,'176e77')
-for x in [8,11]:
-    line(x,44,x,49,lemon)
-    line(x,54,x,58,'239c99')
-for y in [45,47,49,55,57]:pt(9,y,gold)
-rect(9,51,10,52,lemon)
-rect(40,42,55,49,'146d73')
-rect(40,47,55,47,gold)
-rect(40,48,55,48,navy)
-rect(40,49,55,49,teal)
-png('assets/minecraft/textures/entity/villager/type/plains.png',im)
+hair='402638'; braid='7e4140'; skin='e8a26c'; shade='c77658'
+coat='136378'; sea='228b93'; hem='17405b'; leather='673841'
+# Hair, neatly trimmed beard, eyes and ears
+rect(8,0,23,7,hair)
+rect(0,8,31,15,hair)
+for x in (4,6,9,13,16,19,21,24,28,30):line(x,9,x,12,braid)
+for x in (4,18):rect(x,12,x+1,13,shade)
+rect(9,10,14,14,skin)
+rect(8,11,8,13,shade);rect(15,11,15,13,shade)
+pt(9,10,hair);pt(10,10,braid);pt(14,10,hair)
+for x in (9,13):
+    line(x,11,x+1,11,hair)
+    line(x,12,x+1,12,milk)
+pt(10,12,navy);pt(13,12,navy)
+line(11,13,12,13,shade);line(9,14,14,14,braid);line(11,14,12,14,milk)
+# Peaked cap with brass insignia and projecting visor
+rect(40,0,47,7,hem);rect(32,8,63,9,navy);line(32,9,63,9,gold)
+rect(40,10,47,10,dark);line(43,8,44,8,lemon)
+# Double-breasted coat and red kerchief
+rect(20,16,35,19,coat)
+rect(16,20,39,31,coat)
+for x in (16,28):rect(x,20,x+3,31,hem)
+for x in (20,27,32,39):line(x,20,x,30,sea)
+rect(22,20,25,25,navy)
+for x in (21,26):
+    for y in (22,24,26):pt(x,y,gold)
+line(16,28,39,28,leather);line(23,28,24,28,lemon)
+line(16,31,39,31,gold)
+line(16,36,39,36,'b73643');rect(22,36,25,37,coral);line(24,38,24,40,'cb3946')
+# Golden anchor on back
+line(35,22,35,26,lemon);line(33,23,37,23,gold)
+for x in (33,37):pt(x,25,gold)
+line(34,26,36,26,gold)
+for x,y in ((40,20),(32,52)):
+    rect(x+4,y-4,x+7,y-1,sea);rect(x+8,y-4,x+11,y-1,shade)
+    rect(x,y,x+15,y+11,coat)
+    rect(x,y,x+15,y+1,sea);line(x,y+2,x+15,y+2,gold)
+    rect(x,y+7,x+15,y+9,navy);line(x,y+8,x+15,y+8,lemon)
+    rect(x,y+10,x+15,y+11,shade);rect(x+4,y+10,x+7,y+11,skin)
+for x,y in ((0,20),(16,52)):
+    rect(x+4,y-4,x+11,y-1,dark);rect(x,y,x+15,y+11,navy)
+    rect(x+4,y+1,x+7,y+5,hem);rect(x,y+6,x+15,y+10,leather)
+    line(x,y+6,x+15,y+6,braid);pt(x+5,y+7,gold);line(x,y+11,x+15,y+11,dark)
+png('assets/mirok/textures/entity/jamshut.png',im)
 
 sprites={}
 def save(key):
@@ -245,7 +270,7 @@ for item,icons in models.items():
     data('assets/minecraft/items/'+item+'.json',{'model':{
         'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,
         'cases':cases,'fallback':{'type':'minecraft:model','model':'minecraft:'+base+'/'+item}}})
-target=root/'packs/mirok-harbor-1.zip'
+target=root/'packs/mirok-harbor-2.zip'
 with zipfile.ZipFile(target,'w') as z:
     for name,value in sorted(files.items()):
         z.writestr(zipfile.ZipInfo(name,(2026,1,1,0,0,0)),value,zipfile.ZIP_DEFLATED)
