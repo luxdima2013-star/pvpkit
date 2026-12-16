@@ -72,7 +72,7 @@ class Export {
         patch.build();
         assert patch.ready() && old.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
         var expected=new HashSet<>(old.map.keySet());
-        for(var plan:List.of(Port.terraces(),CasinoHall.plan()))
+        for(var plan:List.of(Port.terraces(),CasinoHall.plan(),Port.festival(),CasinoHall.decor()))
             plan.blocks.keySet().forEach(p->expected.add(p.add(0,FLOOR,0)));
         for(var p:expected)if(p.y()>FLOOR && !p.equals(custom)){
             assert old.getBlockState(p).equals(fresh.getBlockState(p)):p;
@@ -180,10 +180,72 @@ class Export {
         var before=new HashMap<>(arena.map);
         ArenaMaps.mosaic(i,arena,0,0);
         assert before.equals(arena.map);
+        var marker=new BlockPos(0,ArenaMaps.FY-2,0);
+        var sample=switch(i){
+            case 0->new BlockPos(15,ArenaMaps.FY+14,15);
+            case 1->new BlockPos(20,ArenaMaps.FY+16,20);
+            default->new BlockPos(19,ArenaMaps.FY+14,0);
+        };
+        assert !arena.getBlockState(sample).isAir();
+        arena.map.put(marker,Blocks.CHISELED_COPPER.getDefaultState());
+        arena.map.remove(sample);
+        ArenaMaps.mosaic(i,arena,0,0);
+        assert before.equals(arena.map);
+        arena.map.put(marker,Blocks.CHISELED_COPPER.getDefaultState());
+        arena.map.put(sample,Blocks.DIAMOND_BLOCK.getDefaultState());
+        ArenaMaps.mosaic(i,arena,0,0);
+        assert arena.getBlockState(sample).isOf(Blocks.DIAMOND_BLOCK);
+        arena.map.put(sample,before.get(sample));
         for(int x=-22;x<=22;x++)for(int z=-22;z<=22;z++){
             if(i==0 && Math.hypot(x,z)>22.5)continue;
             assert arena.getBlockState(new BlockPos(x,ArenaMaps.CEILING,z)).isOf(Blocks.BARRIER);
         }
+    }
+
+    static void upgrade325(ServerWorld fresh){
+        var old=new ServerWorld();
+        for(var plan:List.of(Port.plan(),Port.terraces(),CasinoHall.plan()))
+            plan.blocks.forEach((p,b)->old.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        var marker=new BlockPos(0,FLOOR-1,0);
+        old.map.put(marker,Blocks.WAXED_CUT_COPPER.getDefaultState());
+        var custom=new BlockPos(0,FLOOR+23,20);
+        assert fresh.getBlockState(custom).isOf(Blocks.OCHRE_FROGLIGHT);
+        old.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var before=new HashMap<>(old.map);
+        var patch=new SkyPlaza(old,0,0);
+        assert patch.previous();
+        patch.begin();
+        assert !patch.advance(561) && patch.reserved();
+        patch=new SkyPlaza(old,0,0);
+        patch.build();
+        assert patch.ready();
+        for(var e:before.entrySet()){
+            if(!e.getValue().isAir() && !e.getKey().equals(marker))assert old.getBlockState(e.getKey()).equals(e.getValue()):e;
+        }
+        for(var plan:List.of(Port.festival(),CasinoHall.decor()))
+            for(var p:plan.blocks.keySet()){
+                var q=p.add(0,FLOOR,0);
+                if(!custom.equals(q))assert old.getBlockState(q).equals(fresh.getBlockState(q)):q;
+            }
+        walk(old);
+        System.err.println("3.25 harbour: resumed additive upgrade, all existing solids unchanged");
+    }
+    static void court325(ServerWorld fresh){
+        var old=new ServerWorld();
+        var zero=new BlockPos(TrialCourt.X,Waves.FLOOR,TrialCourt.Z);
+        for(int x=-20;x<=20;x++)for(int z=-20;z<=20;z++)for(int y=0;y<=14;y++){
+            var b=TrialCourt.baseTile(x,y,z);
+            if(b!=null)old.map.put(zero.add(x,y,z),b.getDefaultState());
+            if(y<=4)assert old.getBlockState(zero.add(x,y,z)).equals(fresh.getBlockState(zero.add(x,y,z)));
+        }
+        old.map.put(zero.add(0,-1,0),Blocks.REINFORCED_DEEPSLATE.getDefaultState());
+        var build=TrialCourt.plan(old);
+        assert build!=null && build.pending();
+        assert build.advance(old) && build.pending();
+        build=TrialCourt.plan(old);
+        while(build.pending())assert build.advance(old);
+        assert old.map.equals(fresh.map);
+        System.err.println("3.25 court: resumed upgrade, movement layer unchanged");
     }
 
     public static void main(String[] args) throws Exception {
@@ -201,6 +263,7 @@ class Export {
         for(int y=3;y<=4;y++) assert w.getBlockState(new BlockPos(0,FLOOR+y,0)).isAir();
         walk(w);
         upgradeHarbour(w);
+        upgrade325(w);
         var previous=new ServerWorld();
         var field=SkyPlaza.class.getDeclaredField("legacy");
         field.setAccessible(true);
@@ -228,7 +291,9 @@ class Export {
         patch.build();
         assert patch.ready() && old.getBlockState(changed).isOf(Blocks.DIAMOND_BLOCK);
         var hall=new ServerWorld();
-        CasinoHall.plan().blocks.forEach((p,b)->{
+        var complete=CasinoHall.plan();
+        complete.blocks.putAll(CasinoHall.decor().blocks);
+        complete.blocks.forEach((p,b)->{
             BlockPos pos=p.add(0,FLOOR,0);
             assert w.getBlockState(pos).isOf(b):pos;
             if(!pos.equals(changed))assert old.getBlockState(pos).isOf(b):pos;
@@ -237,7 +302,7 @@ class Export {
         walk(old);
         System.err.println("Casino: 3.23 upgrade, paths and tables OK");
         var harbour=new ServerWorld();
-        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=27 && p.z()>=-21 && p.z()<=25 &&
+        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=28 && p.z()>=-27 && p.z()<=28 &&
                 (p.y()>FLOOR || Math.hypot(p.x()/26.,p.z()/22.)<=1))harbour.map.put(p,b);});
         dump("Бухта MIROK · центр",harbour,FLOOR);
         dump("Бухта · весь спавн",w,FLOOR);
@@ -258,6 +323,7 @@ class Export {
         }
         assert TrialCourt.ready(court);
         upgradeCourt(court);
+        court325(court);
         courtRoutes(court);
         int size=court.map.size();
         assert !TrialCourt.plan(court).pending() && court.map.size()==size;
@@ -274,6 +340,13 @@ class Export {
                 assert court.getBlockState(corner.add(spawn[0]+i,k,spawn[1]+j)).isAir();
         }
         dump("Волны · Адмирал глубин",court,Waves.FLOOR);
+        for(int id=2;id<=7;id++){
+            var course=JumpCourse.get(id);
+            var track=new ServerWorld();
+            course.build(track,0,0);
+            course.decorate(track,0,0);
+            dump("Паркур · "+course.region(),track,FLOOR);
+        }
 // PLANS
         String[] maps={"Колизей","Руины","Бастион"};
         for(int i=0;i<3;i++){

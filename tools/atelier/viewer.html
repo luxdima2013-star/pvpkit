@@ -9,27 +9,33 @@ strong{color:#7fe8cc;letter-spacing:3px}small,#stats,footer{font-size:13px;color
 button,select{font:inherit;background:#203349;color:inherit;border:1px solid #35485b;border-radius:11px;min-height:44px;padding:8px 13px}
 button{cursor:pointer;touch-action:manipulation}button:active,button.active{background:#72e9c5;color:#142532}
 select{flex:1;min-width:0;font-weight:600}canvas{width:100%;height:clamp(280px,53dvh,670px);display:block;touch-action:none;background:radial-gradient(ellipse at 50% 40%,#2c4760,#122435 76%);border-radius:18px;cursor:grab}
-section{flex-wrap:wrap}label{flex:1}input{flex:1;min-width:60px;accent-color:#72e9c5}output{min-width:35px;font-variant-numeric:tabular-nums}
+#browse{gap:6px}#browse button{flex:1;padding:5px 7px;font-size:14px;color:#b1d6e8}
+#browse .active{color:#142532}section{flex-wrap:wrap}label{flex:1}input{flex:1;min-width:60px;accent-color:#72e9c5}output{min-width:35px;font-variant-numeric:tabular-nums}
 footer{line-height:1.55}#stats{flex:1}#controls button{flex:auto}
 @media(max-width:550px){main{padding:10px;gap:9px}button{padding:7px 10px}#controls{gap:5px}canvas{height:48dvh}footer{font-size:12px}}
 </style>
 <main>
-<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 3.25</small></header>
+<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 3.26</small></header>
+<section id="browse"><button id="homes">Новинки</button><button id="town">Спавн</button><button id="courts">Арены</button><button id="jumps">Паркур</button></section>
 <section><button id="prev" aria-label="Предыдущая">‹</button><select id="models" aria-label="Постройка"></select><button id="next" aria-label="Следующая">›</button></section>
 <canvas id="view"></canvas>
 <section id="controls">
 <button id="eye">С земли</button><button id="spot" hidden></button>
 <button id="turnL" aria-label="Влево">↶</button><button id="turnR" aria-label="Вправо">↷</button>
-<button id="plan">Сверху</button><button id="minus">−</button><button id="plus">+</button><button id="reset">Сброс</button>
+<button id="level" hidden>Этаж 1</button><button id="plan">Сверху</button><button id="minus">−</button><button id="plus">+</button><button id="reset">Сброс</button>
 </section>
 <section id="layers"><label>Срез Y<input id="slice" type="range" aria-label="Верхний слой"></label><output id="yval"></output>
 <button id="only">Один слой</button></section>
 <section><span id="stats"></span><button id="png">Снять PNG</button></section>
-<footer>Модель можно двигать пальцем. Опусти срез, чтобы заглянуть внутрь. В режиме «С земли» нажимай на название точки, чтобы сменить ракурс. Это схема по блокам из мода. Материалы и надписи условные, персонажи и барьеры скрыты.</footer>
+<footer>В новых двухэтажных домах кнопки «Этаж 1» и «Этаж 2» показывают план. Модель можно двигать пальцем. Опусти срез, чтобы заглянуть внутрь. В режиме «С земли» нажимай на название точки, чтобы сменить ракурс. Это схема по блокам из мода. Материалы и надписи условные, персонажи и барьеры скрыты.</footer>
 </main>
 <script>
 const scenes=/*DATA*/[],signs=/*SIGNS*/[];
 scenes.splice(4,0,...scenes.splice(-3));
+const additions=['Дом капитана','Альпийское шале','Библиотека часовщика','Пекарня с террасой','Зимний сад','Мост фонарей'];
+const newScenes=additions.map(name=>scenes.splice(scenes.findIndex(s=>s.name===name),1)[0]);
+scenes.splice(7,0,...newScenes);
+const categories={town:0,courts:3,homes:7,jumps:13};
 const el=id=>document.getElementById(id),canvas=el('view'),ctx=canvas.getContext('2d'),sel=el('models'),slice=el('slice');
 scenes.forEach((s,i)=>sel.add(new Option(s.name,i)));
 let index=0,turn=0,zoom=1,plan=false,only=false,dx=0,dy=0,bounds,queued=false;
@@ -39,6 +45,11 @@ function refresh(){
 }
 function choose(n){
  index=(n+scenes.length)%scenes.length;sel.value=index;
+ for(const [key,i] of Object.entries(categories)){
+   const active=index<3?'town':index<7?'courts':index<13?'homes':index<19?'jumps':'';
+   el(key).classList.toggle('active',key===active);
+   el(key).onclick=()=>choose(i);
+ }
  const blocks=scenes[index].blocks;
  bounds=[0,1,2].map(i=>{const a=blocks.map(b=>b[i]);return [Math.min(...a),Math.max(...a)]});
  slice.min=bounds[1][0];slice.max=bounds[1][1];slice.value=slice.max;
@@ -46,7 +57,10 @@ function choose(n){
  turn=0;zoom=1;plan=only=false;dx=dy=0;setEye(-1);refresh()
 }
 const colors=[
- [/ORANGE_STAINED_GLASS/,0xff8833],[/LIME_WOOL/,0x82c833],[/TUFF/,0x647470],[/NETHER_BRICK/,0x652e44],
+ [/OXIDIZED/,0x39a394],[/CHERRY_FENCE/,0xe8a9b5],[/STRIPPED_BIRCH/,0xf4dd96],
+ [/HONEYCOMB/,0xe79a31],[/CAKE/,0xffefcf],[/GRAVEL/,0x968982],[/LODESTONE/,0x828995],
+ [/LIME_STAINED/,0x85e056],[/BLUE_WOOL/,0x2d5a99],[/TUFF/,0x667772],
+ [/ORANGE_STAINED_GLASS/,0xff8833],[/LIME_WOOL/,0x82c833],[/NETHER_BRICK/,0x652e44],
  [/CHISELED_COPPER/,0xb96736],[/SOUL_LANTERN/,0x54f1f9],[/ORANGE_CONCRETE/,0xef7c1d],
  [/RED_NETHER/,0x722535],[/RED_CONCRETE|RED_STAINED_GLASS/,0xbb2140],[/GILDED/,0x996c49],
  [/BLACKSTONE/,0x39374d],[/BLACK_CONCRETE/,0x242334],[/GREEN_CONCRETE/,0x179463],[/LIME_CONCRETE/,0x99d864],
@@ -72,6 +86,11 @@ const harbourEyes=[['Спавн',.5,4.62,.5,0,0],['Разминка',2.5,4.62,.4
  ['Набережная',.5,4.62,-9.5,0,23],['Беседка',20.5,10.62,8.5,-115,0]];
 function viewpoints(){
  const n=scenes[index].name;
+ if(index>=7 && index<10)return [['Фасад',.5,1.62,-11,0,24],['Вход',.5,1.62,4.2,-8,0],['Лестница',-2.95,1.62,4.1,0,27],['Наверху',-2.5,6.62,10.65,95,-3]];
+ if(index===10)return [['Терраса',.5,1.62,-7,0,15],['Пекарня',.5,1.62,5.25,0,0]];
+ if(index===11)return [['Фасад',.5,1.62,-9,0,18],['Водоём',.5,1.62,1.4,0,7]];
+ if(index===12)return [['Ворота',.5,1.62,-5,0,18],['На мосту',.5,4.62,5,0,0]];
+ if(n.startsWith('Паркур'))return [['На старте',-29.5,6.62,-29.5,45,2],['По краю',-30,7,-24,180,14]];
  if(index<2)return harbourEyes;
  if(index===2)return [['У входа',.5,4.62,-8,0,28],['Автоматы',.5,4.62,8.5,0,0],['Игровой зал',.5,4.62,14.5,0,0]];
  if(index===3)return [['Сбор',168.5,2.62,168.5,135,0],['У ворот',168.5,2.62,152.5,0,3],['Холм',177.5,5.62,177.5,-135,-8]];
@@ -82,6 +101,8 @@ let eye=-1,grid;
 function setEye(value){
  const choices=viewpoints();
  eye=value;
+ el('level').hidden=eye>=0 || index<7 || index>9;
+ el('level').textContent=+slice.value===1?'Этаж 2':'Этаж 1';
  el('eye').hidden=!choices.length;
  el('eye').textContent=eye<0?'С земли':'К модели';
  el('eye').classList.toggle('active',eye>=0);
@@ -94,7 +115,8 @@ function setEye(value){
  const [[x0,x1],[y0,y1],[z0,z1]]=bounds;
  const nx=x1-x0+1,ny=y1-y0+1,nz=z1-z0+1;
  let vox=new Uint16Array(nx*ny*nz);
- for(const [x,y,z,id] of scenes[index].blocks)vox[x-x0+nx*((z-z0)+nz*(y-y0))]=id+1;
+ const low=scenes[index].palette.map(n=>n.endsWith('_CARPET'));
+ for(const [x,y,z,id] of scenes[index].blocks)vox[x-x0+nx*((z-z0)+nz*(y-y0-(low[id]?1:0)))]=id+1;
  const inks=[[0,0,0],...scenes[index].palette.map(n=>paint(n)[0].match(/\d+/g).map(Number))];
  grid={vox,nx,ny,nz,x0,y0,z0,inks};
 }
@@ -215,7 +237,11 @@ function draw(){
  el('plan').classList.toggle('active',plan);el('only').classList.toggle('active',only)
 }
 sel.onchange=()=>choose(+sel.value);
-slice.oninput=refresh;
+el('level').onclick=()=>{
+ const next=+slice.value===1?6:1;
+ plan=true;only=false;dx=dy=turn=0;zoom=1;slice.value=next;setEye(-1);refresh()
+};
+slice.oninput=()=>{el('level').textContent=+slice.value===1?'Этаж 2':'Этаж 1';refresh()};
 el('prev').onclick=()=>choose(index-1);el('next').onclick=()=>choose(index+1);
 el('reset').onclick=()=>choose(index);
 el('plan').onclick=()=>{plan=!plan;dx=dy=0;refresh()};

@@ -50,7 +50,20 @@ class Landings {
      else {
        c.build(w,0,0);
        if(id==2)w.setBlockState(new BlockPos(-1,FLOOR-1,0),Blocks.CHISELED_POLISHED_BLACKSTONE.getDefaultState(),0);
+       var old=new java.util.HashMap<>(w.map);
        c.decorate(w,0,0);
+       int skyline=0;
+       for(var entry:w.map.entrySet()){
+           var point=entry.getKey();
+           if(Math.max(Math.abs(point.x()),Math.abs(point.z()))!=40 || point.y()<=FLOOR)continue;
+           if(!old.containsKey(point))skyline++;
+           else assert old.get(point).equals(entry.getValue());
+           for(var step:c.path)assert Math.max(Math.abs(point.x()-step.x()),Math.abs(point.z()-step.z()))>=6;
+       }
+       assert skyline>=300:id+" "+skyline;
+       var once=new java.util.HashMap<>(w.map);
+       c.decorate(w,0,0);
+       assert once.equals(w.map);
      }
      for(int i=0;i<c.length();i++){
        jumps++;
