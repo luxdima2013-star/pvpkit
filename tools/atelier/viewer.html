@@ -14,20 +14,22 @@ footer{line-height:1.55}#stats{flex:1}#controls button{flex:auto}
 @media(max-width:550px){main{padding:10px;gap:9px}button{padding:7px 10px}#controls{gap:5px}canvas{height:48dvh}footer{font-size:12px}}
 </style>
 <main>
-<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 01</small></header>
+<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 3.25</small></header>
 <section><button id="prev" aria-label="Предыдущая">‹</button><select id="models" aria-label="Постройка"></select><button id="next" aria-label="Следующая">›</button></section>
 <canvas id="view"></canvas>
 <section id="controls">
+<button id="eye">С земли</button><button id="spot" hidden></button>
 <button id="turnL" aria-label="Влево">↶</button><button id="turnR" aria-label="Вправо">↷</button>
 <button id="plan">Сверху</button><button id="minus">−</button><button id="plus">+</button><button id="reset">Сброс</button>
 </section>
-<section><label>Срез Y<input id="slice" type="range" aria-label="Верхний слой"></label><output id="yval"></output>
+<section id="layers"><label>Срез Y<input id="slice" type="range" aria-label="Верхний слой"></label><output id="yval"></output>
 <button id="only">Один слой</button></section>
 <section><span id="stats"></span><button id="png">Снять PNG</button></section>
-<footer>Перетащи модель пальцем. Стрелки под ней поворачивают вид. Для осмотра комнат опусти срез. Размеры указаны в блоках по X × Z × Y. Условные материалы, без невидимых барьеров и глубоких земляных опор.</footer>
+<footer>Модель можно двигать пальцем. Опусти срез, чтобы заглянуть внутрь. В режиме «С земли» нажимай на название точки, чтобы сменить ракурс. Это схема по блокам из мода. Материалы и надписи условные, персонажи и барьеры скрыты.</footer>
 </main>
 <script>
-const scenes=/*DATA*/[];
+const scenes=/*DATA*/[],signs=/*SIGNS*/[];
+scenes.splice(4,0,...scenes.splice(-3));
 const el=id=>document.getElementById(id),canvas=el('view'),ctx=canvas.getContext('2d'),sel=el('models'),slice=el('slice');
 scenes.forEach((s,i)=>sel.add(new Option(s.name,i)));
 let index=0,turn=0,zoom=1,plan=false,only=false,dx=0,dy=0,bounds,queued=false;
@@ -40,9 +42,12 @@ function choose(n){
  const blocks=scenes[index].blocks;
  bounds=[0,1,2].map(i=>{const a=blocks.map(b=>b[i]);return [Math.min(...a),Math.max(...a)]});
  slice.min=bounds[1][0];slice.max=bounds[1][1];slice.value=slice.max;
- turn=0;zoom=1;plan=only=false;dx=dy=0;refresh()
+ if(index===3)slice.value=8;
+ turn=0;zoom=1;plan=only=false;dx=dy=0;setEye(-1);refresh()
 }
 const colors=[
+ [/ORANGE_STAINED_GLASS/,0xff8833],[/LIME_WOOL/,0x82c833],[/TUFF/,0x647470],[/NETHER_BRICK/,0x652e44],
+ [/CHISELED_COPPER/,0xb96736],[/SOUL_LANTERN/,0x54f1f9],[/ORANGE_CONCRETE/,0xef7c1d],
  [/RED_NETHER/,0x722535],[/RED_CONCRETE|RED_STAINED_GLASS/,0xbb2140],[/GILDED/,0x996c49],
  [/BLACKSTONE/,0x39374d],[/BLACK_CONCRETE/,0x242334],[/GREEN_CONCRETE/,0x179463],[/LIME_CONCRETE/,0x99d864],
  [/LIGHT_BLUE_CONCRETE/,0x55caff],[/CUT_COPPER/,0xbb653c],[/ORANGE_TERRACOTTA/,0xc96a36],
@@ -62,10 +67,101 @@ function paint(name){
  let c=name==='BRICKS'?0xb55e49:name.includes('DEEPSLATE')?0x484658:(colors.find(a=>a[0].test(name))||[0,0x956a51])[1];
  return [1,.83,.62].map(f=>'rgb('+[16,8,0].map(k=>Math.floor((c>>k&255)*f)).join(',')+')')
 }
+// Fixed viewpoints use the same exported blocks. A small voxel grid makes this work offline without WebGL.
+const harbourEyes=[['Спавн',.5,4.62,.5,0,0],['Разминка',2.5,4.62,.45,88,15],
+ ['Набережная',.5,4.62,-9.5,0,23],['Беседка',20.5,10.62,8.5,-115,0]];
+function viewpoints(){
+ const n=scenes[index].name;
+ if(index<2)return harbourEyes;
+ if(index===2)return [['У входа',.5,4.62,-8,0,28],['Автоматы',.5,4.62,8.5,0,0],['Игровой зал',.5,4.62,14.5,0,0]];
+ if(index===3)return [['Сбор',168.5,2.62,168.5,135,0],['У ворот',168.5,2.62,152.5,0,3],['Холм',177.5,5.62,177.5,-135,-8]];
+ if(n.startsWith('Дуэль'))return [['Старт',n.endsWith('Бастион')?.5:-16.5,2.62,n.endsWith('Бастион')?-16.5:.5,n.endsWith('Бастион')?0:90,4],['Центр',.5,2.62,.5,33,12]];
+ return [];
+}
+let eye=-1,grid;
+function setEye(value){
+ const choices=viewpoints();
+ eye=value;
+ el('eye').hidden=!choices.length;
+ el('eye').textContent=eye<0?'С земли':'К модели';
+ el('eye').classList.toggle('active',eye>=0);
+ el('spot').hidden=eye<0;
+ if(eye>=0)el('spot').textContent=choices[eye][0]+'  ›';
+ el('layers').style.display=eye<0?'':'none';
+ for(const id of ['turnL','turnR','plan','plus','minus'])el(id).hidden=eye>=0;
+ if(eye<0){grid=null;return}
+ if(grid)return;
+ const [[x0,x1],[y0,y1],[z0,z1]]=bounds;
+ const nx=x1-x0+1,ny=y1-y0+1,nz=z1-z0+1;
+ let vox=new Uint16Array(nx*ny*nz);
+ for(const [x,y,z,id] of scenes[index].blocks)vox[x-x0+nx*((z-z0)+nz*(y-y0))]=id+1;
+ const inks=[[0,0,0],...scenes[index].palette.map(n=>paint(n)[0].match(/\d+/g).map(Number))];
+ grid={vox,nx,ny,nz,x0,y0,z0,inks};
+}
+function fromGround(scene,w,h){
+ const [title,x,y,z,yaw,pitch]=viewpoints()[eye];
+ const {vox,nx,ny,nz,x0,y0,z0,inks}=grid;
+ const a=yaw*Math.PI/180,b=pitch*Math.PI/180,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
+ const W=canvas.width,H=canvas.height,F=Math.min(H*.76,W*.46);
+ const ox=x-x0,oy=y-y0,oz=z-z0;
+ const img=ctx.createImageData(W,H),pix=img.data;
+ for(let row=0;row<H;row++){
+  const up=(H*.5-row-.5)/F,fwd=cb-up*sb,vy=sb+up*cb;
+  for(let col=0;col<W;col++){
+   const left=(W*.5-col-.5)/F,vx=sa*fwd+ca*left,vz=ca*fwd-sa*left;
+   let ix=Math.floor(ox),iy=Math.floor(oy),iz=Math.floor(oz),id=0,dist=0,shade=1,u=0,v=0;
+   const sx=vx>0?1:-1,sy=vy>0?1:-1,sz=vz>0?1:-1;
+   const ax=1/(Math.abs(vx)||1e-10),ay=1/(Math.abs(vy)||1e-10),az=1/(Math.abs(vz)||1e-10);
+   let tx=ax*(sx>0?ix+1-ox:ox-ix),ty=ay*(sy>0?iy+1-oy:oy-iy),tz=az*(sz>0?iz+1-oz:oz-iz);
+   while(dist<62){
+    let face;
+    if(tx<=ty&&tx<=tz){ix+=sx;dist=tx;tx+=ax;face=0}
+    else if(ty<=tz){iy+=sy;dist=ty;ty+=ay;face=1}
+    else{iz+=sz;dist=tz;tz+=az;face=2}
+    if(ix<0||iy<0||iz<0||ix>=nx||iy>=ny||iz>=nz){
+     if(ix<0&&sx<0||ix>=nx&&sx>0||iy<0&&sy<0||iy>=ny&&sy>0||iz<0&&sz<0||iz>=nz&&sz>0)break;
+     continue;
+    }
+    id=vox[ix+nx*(iz+nz*iy)];
+    if(!id)continue;
+    u=face===0?oz+dist*vz:ox+dist*vx;v=face===1?oz+dist*vz:oy+dist*vy;
+    const edge=Math.min(Math.abs(u-Math.round(u)),Math.abs(v-Math.round(v)));
+    shade=(face===0?.81:face===2?.94:sy===1?.7:1)*(edge<.014?.85:1);
+    break;
+   }
+   const k=4*(row*W+col),fog=id?Math.max(0,Math.min(.5,(dist-14)/80)):1;
+   const ink=inks[id],sky=Math.min(1,Math.max(0,vy));
+   pix[k]=ink[0]*shade*(1-fog)+(190-sky*84)*fog;
+   pix[k+1]=ink[1]*shade*(1-fog)+(225-sky*65)*fog;
+   pix[k+2]=ink[2]*shade*(1-fog)+255*fog;pix[k+3]=255;
+  }
+ }
+ ctx.putImageData(img,0,0);
+ // Labels are a scale sketch. Actual glyph metrics and client view distance can vary.
+ if(index<2 && eye===0 || index===2 && eye>0){
+  ctx.save();ctx.resetTransform();ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const [label,c,X,Y,Z,s] of signs){
+   if(index===2 && Z<10 || index<2 && Z>10 || Z<=z || Math.abs(Z-z)>8.4)continue;
+   const r=F/(Z-z),l=W/2-(X-x)*r,t=H/2-(Y-y+.13*s)*r;
+   const unit=r*.235*s;
+   ctx.font='bold '+unit+'px monospace';
+   const len=ctx.measureText(label).width+unit*.55;
+   ctx.fillStyle='#061320db';ctx.fillRect(l-len/2,t-unit*.67,len,unit*1.35);
+   ctx.fillStyle=({green:'#55ff55',gold:'#ffaa00',red:'#ff5555',aqua:'#55ffff'})[c];
+   ctx.fillText(label,l,t);
+  }
+  ctx.restore();
+ }
+ el('stats').textContent=title+'  ·  вид с земли';
+}
+el('eye').onclick=()=>{setEye(eye<0?0:-1);refresh()};
+el('spot').onclick=()=>{setEye((eye+1)%viewpoints().length);refresh()};
+
 function draw(){
- const scene=scenes[index],y=+slice.value,scale=Math.min(2,window.devicePixelRatio||1);
+ const scene=scenes[index],y=+slice.value,scale=Math.min(eye>=0?1.35:2,window.devicePixelRatio||1);
  const w=canvas.clientWidth,h=canvas.clientHeight;
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
+ if(eye>=0)return fromGround(scene,w,h);
  const mid=bounds.map(([a,b])=>(a+b+1)/2),[sx,sy,sz]=bounds.map(([a,b])=>b-a+1);
  const U=plan?1:.866,V=plan?1:.5,H=plan?0:.866;
  const size=zoom*(index===0&&!plan?1.13:.91)*Math.min(w/(plan?(turn%2?sz:sx):U*(sx+sz)),h/(plan?(turn%2?sx:sz):V*(sx+sz)+H*sy));
@@ -129,7 +225,7 @@ el('turnR').onclick=()=>{turn=(turn+1)%4;refresh()};
 function mag(f){zoom=Math.min(6,Math.max(.5,zoom*f));refresh()}
 el('plus').onclick=()=>mag(1.3);el('minus').onclick=()=>mag(1/1.3);
 let drag;
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy]};
+canvas.onpointerdown=e=>{if(eye>=0)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy]};
 canvas.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];refresh()}};
 canvas.onlostpointercapture=()=>drag=null;
 el('png').onclick=()=>{

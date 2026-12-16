@@ -102,4 +102,7 @@ for scene in scenes:
     print(scene['name'],len(scene['blocks']))
 html=(base/'viewer.html').read_text()
 data=json.dumps(scenes,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
-target.write_text(html.replace('/*DATA*/[]',data),encoding='utf8')
+labels=re.findall(r'sign\(world,"\w+","([^"]+)","(\w+)",([-.\d]+),([-.\d]+),([-.\d]+),([.\d]+)f\);',read('Hub'))
+assert len(labels)==5
+signs=json.dumps([[name,colour,*map(float,xyz)] for name,colour,*xyz in labels],ensure_ascii=False)
+target.write_text(html.replace('/*DATA*/[]',data).replace('/*SIGNS*/[]',signs),encoding='utf8')

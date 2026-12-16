@@ -55,6 +55,137 @@ class Export {
                 assert !w.getBlockState(e.getKey().offset(d)).isAir():e.getKey();
         }
     }
+    // The map from 3.24 contains the original port and the casino on top of it.
+    static void upgradeHarbour(ServerWorld fresh){
+        var old=new ServerWorld();
+        Port.plan().blocks.forEach((p,b)->old.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        CasinoHall.classic().blocks.forEach((p,b)->old.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        var custom=new BlockPos(4,FLOOR+5,5);
+        var marker=new BlockPos(0,FLOOR-1,0);
+        old.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        old.map.put(marker,Blocks.GILDED_BLACKSTONE.getDefaultState());
+        var patch=new SkyPlaza(old,0,0);
+        assert patch.previous() && !patch.ready();
+        patch.begin();
+        assert !patch.advance(2017) && patch.reserved();
+        patch=new SkyPlaza(old,0,0);
+        patch.build();
+        assert patch.ready() && old.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
+        var expected=new HashSet<>(old.map.keySet());
+        for(var plan:List.of(Port.terraces(),CasinoHall.plan()))
+            plan.blocks.keySet().forEach(p->expected.add(p.add(0,FLOOR,0)));
+        for(var p:expected)if(p.y()>FLOOR && !p.equals(custom)){
+            assert old.getBlockState(p).equals(fresh.getBlockState(p)):p;
+        }
+        walk(old);
+        assert Port.jumpGate(2,3,3) && Port.jumpGate(5,4,3);
+        for(int i=0;i<6;i++){
+            int x=5+i*3,z=i%2,y=3+i;
+            assert Port.jumpGate(x,y,z);
+            var p=new BlockPos(x,FLOOR+y,z);
+            assert old.getBlockState(p).isOf(Blocks.EMERALD_BLOCK);
+            for(int j=1;j<=4;j++)assert old.getBlockState(p.add(0,j,0)).isAir():p;
+        }
+        for(int sign:new int[]{-1,1}){
+            for(int z=2;z<=9;z++){
+                int floor=Math.min(8,z);
+                for(int y=1;y<=2;y++)assert old.getBlockState(new BlockPos(sign*20,FLOOR+floor+y,z)).isAir():z;
+                assert !old.getBlockState(new BlockPos(sign*20,FLOOR+floor,z)).isAir();
+            }
+        }
+        System.err.println("3.24 harbour: resumed upgrade, protected custom block, both hill trails, warm-up OK");
+    }
+
+    static void upgradeCourt(ServerWorld fresh){
+        var old=new ServerWorld();
+        var zero=new BlockPos(TrialCourt.X,Waves.FLOOR,TrialCourt.Z);
+        for(int x=-14;x<=14;x++)for(int z=-14;z<=14;z++)for(int y=0;y<=10;y++){
+            var b=TrialCourt.legacy(x,y,z);
+            if(b!=null)old.map.put(zero.add(x,y,z),b.getDefaultState());
+        }
+        old.map.put(zero.add(0,-1,0),Blocks.BEDROCK.getDefaultState());
+        assert TrialCourt.reserved(old) && !TrialCourt.ready(old);
+        for(var p:List.of(zero.add(14,3,0),zero.add(18,3,0))){
+            var saved=old.getBlockState(p);
+            old.map.put(p,Blocks.DIAMOND_BLOCK.getDefaultState());
+            assert TrialCourt.plan(old)==null && old.getBlockState(p).isOf(Blocks.DIAMOND_BLOCK);
+            old.map.put(p,saved);
+        }
+        var patch=TrialCourt.plan(old);
+        for(int i=0;i<13;i++)assert patch.advance(old) && patch.pending();
+        patch=TrialCourt.plan(old);
+        while(patch.pending())assert patch.advance(old);
+        for(var p:old.map.keySet())assert old.getBlockState(p).equals(fresh.getBlockState(p)):p;
+        for(var p:fresh.map.keySet())assert old.getBlockState(p).equals(fresh.getBlockState(p)):p;
+        assert TrialCourt.ready(old);
+        var blocked=new ServerWorld();
+        var build=TrialCourt.plan(blocked);
+        var first=zero.add(-Waves.RADIUS,0,-Waves.RADIUS);
+        blocked.map.put(first,Blocks.DIAMOND_BLOCK.getDefaultState());
+        assert !build.advance(blocked) && blocked.getBlockState(first).isOf(Blocks.DIAMOND_BLOCK);
+        System.err.println("3.24 court: resumed upgrade, protected before and during build, matches new arena");
+    }
+
+    // Traverse a two-block-high path with at most a one-block change in either direction.
+    static Set<BlockPos> reach(ServerWorld world,BlockPos start,int radius){
+        var queue=new ArrayDeque<BlockPos>();
+        var seen=new HashSet<BlockPos>();
+        queue.add(start);
+        while(!queue.isEmpty()){
+            var p=queue.remove();
+            if(!seen.add(p))continue;
+            for(var d:List.of(Direction.N,Direction.E,Direction.S,Direction.W)){
+                var n=p.offset(d);
+                if(Math.abs(n.x()-start.x())>=radius || Math.abs(n.z()-start.z())>=radius)continue;
+                for(int dy=-1;dy<=1;dy++){
+                    var q=n.add(0,dy,0);
+                    if(world.getBlockState(q.add(0,-1,0)).isAir() || !world.getBlockState(q).isAir()
+                        || !world.getBlockState(q.add(0,1,0)).isAir() || seen.contains(q))continue;
+                    if(dy!=0 && !world.getBlockState((dy<0?q:p).add(0,2,0)).isAir())continue;
+                    queue.add(q);
+                }
+            }
+        }
+        return seen;
+    }
+
+    static void courtRoutes(ServerWorld court){
+        var start=new BlockPos(TrialCourt.X,Waves.FLOOR+1,TrialCourt.Z);
+        var path=reach(court,start,Waves.RADIUS);
+        for(int i=0;i<Waves.CAP;i++){
+            int[] p=Waves.spawn(1,i);
+            assert path.contains(start.add(p[0],0,p[1]));
+        }
+        for(int x=-18;x<=18;x++)for(int z=-18;z<=18;z++){
+            int r=Math.max(Math.abs(x),Math.abs(z));
+            int h=TrialCourt.rise(Math.abs(x),Math.abs(z));
+            if(r==Waves.BLUE || r==Waves.BLUE+1 || h>0 && !(Math.abs(x)==10 && Math.abs(z)==10))
+                assert path.contains(start.add(x,h,z)):x+","+z;
+        }
+        System.err.println("Waves: 12 gates, both tide rings and all terraces reachable");
+    }
+
+    static void duelRoutes(int i,ServerWorld arena){
+        var start=new BlockPos(0,ArenaMaps.FY+1,0);
+        var path=reach(arena,start,ArenaMaps.R+1);
+        for(int s:new int[]{-1,1}){
+            assert path.contains(start.add(i==2?0:s*Arena.SPAWN,0,i==2?s*Arena.SPAWN:0));
+            int[] crest=switch(i){
+                case 0->new int[]{6,11};
+                case 1->new int[]{10,8};
+                default->new int[]{13,0};
+            };
+            assert path.contains(start.add(crest[0]*s,3,crest[1]*s)):i;
+        }
+        var before=new HashMap<>(arena.map);
+        ArenaMaps.mosaic(i,arena,0,0);
+        assert before.equals(arena.map);
+        for(int x=-22;x<=22;x++)for(int z=-22;z<=22;z++){
+            if(i==0 && Math.hypot(x,z)>22.5)continue;
+            assert arena.getBlockState(new BlockPos(x,ArenaMaps.CEILING,z)).isOf(Blocks.BARRIER);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         var w=new ServerWorld();
         var plaza=new SkyPlaza(w,0,0);
@@ -69,6 +200,7 @@ class Export {
             assert !w.getBlockState(new BlockPos(x,FLOOR,z)).isAir();
         for(int y=3;y<=4;y++) assert w.getBlockState(new BlockPos(0,FLOOR+y,0)).isAir();
         walk(w);
+        upgradeHarbour(w);
         var previous=new ServerWorld();
         var field=SkyPlaza.class.getDeclaredField("legacy");
         field.setAccessible(true);
@@ -105,11 +237,11 @@ class Export {
         walk(old);
         System.err.println("Casino: 3.23 upgrade, paths and tables OK");
         var harbour=new ServerWorld();
-        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=26 && p.z()>=-21 && p.z()<=25 &&
+        w.map.forEach((p,b)->{if(p.y()>=FLOOR && Math.abs(p.x())<=27 && p.z()>=-21 && p.z()<=25 &&
                 (p.y()>FLOOR || Math.hypot(p.x()/26.,p.z()/22.)<=1))harbour.map.put(p,b);});
         dump("Бухта MIROK · центр",harbour,FLOOR);
         dump("Бухта · весь спавн",w,FLOOR);
-        dump("Ультра Додеп · 777",hall,0);
+        dump("Казино · Ультра Додеп",hall,0);
         var court=new ServerWorld();
         var corner=new BlockPos(TrialCourt.X,Waves.FLOOR+1,TrialCourt.Z);
         court.map.put(corner,Blocks.DIAMOND_BLOCK.getDefaultState());
@@ -125,6 +257,8 @@ class Export {
             assert ok && court.map.size()-before<=180;
         }
         assert TrialCourt.ready(court);
+        upgradeCourt(court);
+        courtRoutes(court);
         int size=court.map.size();
         assert !TrialCourt.plan(court).pending() && court.map.size()==size;
         int r=Waves.RADIUS;
@@ -145,6 +279,7 @@ class Export {
         for(int i=0;i<3;i++){
             var arena=new ServerWorld();
             ArenaMaps.build(i,arena,0,0);
+            duelRoutes(i,arena);
             dump("Дуэль · "+maps[i],arena,ArenaMaps.FY);
         }
     }
