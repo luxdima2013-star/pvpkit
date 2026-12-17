@@ -45,7 +45,7 @@ class Export {
         assert CasinoHall.table(0,3,13)==-1;
         for(int[] post:Port.POSTS){
             var p=new BlockPos(post[0],FLOOR+post[1],post[2]);
-            assert w.getBlockState(p).isOf(Blocks.SEA_LANTERN);
+            assert w.getBlockState(p).isAir():p;
             assert seen.stream().anyMatch(a->Math.abs(p.x()-a.x())+Math.abs(p.z()-a.z())==1):p;
         }
         for(int x:new int[]{-2,0,2})assert seen.contains(new BlockPos(x,FLOOR+3,2));
@@ -81,9 +81,9 @@ class Export {
         assert Port.jumpGate(2,3,3) && Port.jumpGate(5,4,3);
         for(int i=0;i<6;i++){
             int x=5+i*3,z=i%2,y=3+i;
-            assert Port.jumpGate(x,y,z);
+            assert !Port.jumpGate(x,y,z);
             var p=new BlockPos(x,FLOOR+y,z);
-            assert old.getBlockState(p).isOf(Blocks.EMERALD_BLOCK);
+            assert old.getBlockState(p).isAir();
             for(int j=1;j<=4;j++)assert old.getBlockState(p.add(0,j,0)).isAir():p;
         }
         for(int sign:new int[]{-1,1}){
@@ -93,7 +93,7 @@ class Export {
                 assert !old.getBlockState(new BlockPos(sign*20,FLOOR+floor,z)).isAir();
             }
         }
-        System.err.println("3.24 harbour: resumed upgrade, protected custom block, both hill trails, warm-up OK");
+        System.err.println("3.24 harbour: resumed upgrade, protected custom block, both hill trails, removed floating steps");
     }
 
     static void upgradeCourt(ServerWorld fresh){
@@ -179,6 +179,7 @@ class Export {
             int[] crest=switch(i){
                 case 0->new int[]{6,11};
                 case 1->new int[]{10,8};
+                case 3->new int[]{11,10};
                 default->new int[]{13,0};
             };
             assert path.contains(start.add(crest[0]*s,3,crest[1]*s)):i;
@@ -187,6 +188,7 @@ class Export {
         ArenaMaps.mosaic(i,arena,0,0);
         assert before.equals(arena.map);
         var marker=new BlockPos(0,ArenaMaps.FY-2,0);
+        if(i<3){
         var sample=switch(i){
             case 0->new BlockPos(15,ArenaMaps.FY+14,15);
             case 1->new BlockPos(20,ArenaMaps.FY+16,20);
@@ -202,6 +204,7 @@ class Export {
         ArenaMaps.mosaic(i,arena,0,0);
         assert arena.getBlockState(sample).isOf(Blocks.DIAMOND_BLOCK);
         arena.map.put(sample,before.get(sample));
+        }
         for(int x=-22;x<=22;x++)for(int z=-22;z<=22;z++){
             if(i==0 && Math.hypot(x,z)>22.5)continue;
             assert arena.getBlockState(new BlockPos(x,ArenaMaps.CEILING,z)).isOf(Blocks.BARRIER);
@@ -225,8 +228,9 @@ class Export {
         patch=new SkyPlaza(old,0,0);
         patch.build();
         assert patch.ready();
+        var changes=Waterfront.plan().blocks;
         for(var e:before.entrySet()){
-            if(!e.getValue().isAir() && !e.getKey().equals(marker))assert old.getBlockState(e.getKey()).equals(e.getValue()):e;
+            if(!e.getValue().isAir() && !e.getKey().equals(marker) && !changes.containsKey(e.getKey().add(0,-FLOOR,0)))assert old.getBlockState(e.getKey()).equals(e.getValue()):e;
         }
         for(var plan:List.of(Port.festival(),CasinoHall.decor()))
             for(var p:plan.blocks.keySet()){
@@ -234,7 +238,7 @@ class Export {
                 if(!custom.equals(q))assert old.getBlockState(q).equals(fresh.getBlockState(q)):q;
             }
         walk(old);
-        System.err.println("3.25 harbour: resumed additive upgrade, all existing solids unchanged");
+        System.err.println("3.25 harbour: matched old decorations replaced");
     }
     static void court325(ServerWorld fresh){
         var old=new ServerWorld();
@@ -254,6 +258,73 @@ class Export {
         System.err.println("3.25 court: resumed upgrade, movement layer unchanged");
     }
 
+    static void city(){
+        var c=new ServerWorld();
+        var start=new BlockPos(City.X,City.Y+1,City.Z);
+        var custom=start.add(27,30,30);
+        c.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var build=City.plan(c);
+        boolean ok=true;
+        while(build.pending() && ok)ok=build.advance(c);
+        assert !ok && c.map.size()==1 && !City.reserved(c);
+        c.map.clear();
+        build=City.plan(c);
+        while(c.map.size()<1000)assert build.advance(c);
+        assert City.reserved(c);
+        build=City.plan(c);
+        int ticks=0;
+        while(build.pending()){
+            int before=c.map.size();
+            assert build.advance(c) && c.map.size()-before<=201;
+            assert ++ticks<400;
+        }
+        assert !City.plan(c).pending();
+        var path=reach(c,start,City.R);
+        for(int k=0;k<12;k++){
+            int[] d=City.spawn(0,k);
+            BlockPos p=start.add(d[0],0,d[1]);
+            assert path.contains(p):p;
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int h=0;h<3;h++)
+                assert c.getBlockState(p.add(i,h,j)).isAir():p.add(i,h,j);
+        }
+        for(int i:new int[]{-12,-5,-2,2,5,12})assert path.contains(start.add(i,0,0)) && path.contains(start.add(0,0,i)):i;
+        for(int x=-City.R;x<=City.R;x++)for(int z=-City.R;z<=City.R;z++){
+            assert !c.getBlockState(start.add(x,-1,z)).isAir();
+            assert c.getBlockState(start.add(x,City.H-1,z)).isOf(Blocks.TINTED_GLASS);
+            if(Math.max(Math.abs(x),Math.abs(z))==City.R)for(int y=0;y<City.H-1;y++)
+                assert !c.getBlockState(start.add(x,y,z)).isAir();
+        }
+        var shown=new ServerWorld();
+        c.map.forEach((p,b)->{if(p.y()<City.Y+City.H)shown.map.put(p.add(-City.X,0,-City.Z),b);});
+        System.err.println("City: "+c.map.size()+" blocks, "+path.size()+" reachable cells, safe restart and 12 clear gates");
+        dump("Волны · Город 07",shown,City.Y);
+    }
+
+    static void coast(ServerWorld w){
+        var path=reach(w,new BlockPos(0,FLOOR+3,0),WEST);
+        for(var p:List.of(new BlockPos(-48,FLOOR+2,0),new BlockPos(-54,FLOOR+2,7),new BlockPos(-74,FLOOR+5,0)))
+            assert path.contains(p):p;
+        // The build may have been interrupted after the old wall was removed.
+        var old=new ServerWorld();
+        for(var plan:List.of(Port.plan(),Port.terraces(),CasinoHall.plan(),Port.festival(),CasinoHall.decor()))
+            plan.blocks.forEach((p,b)->old.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        var custom=new BlockPos(8,FLOOR+4,1);
+        old.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        old.map.put(new BlockPos(0,FLOOR-1,0),Blocks.WAXED_CHISELED_COPPER.getDefaultState());
+        var patch=new SkyPlaza(old,0,0);
+        assert patch.previous();
+        patch.begin();
+        assert !patch.advance(5300) && patch.reserved();
+        new SkyPlaza(old,0,0).build();
+        assert old.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
+        Waterfront.plan().blocks.forEach((p,b)->{
+            BlockPos pos=p.add(0,FLOOR,0);
+            if(!pos.equals(custom))assert old.getBlockState(pos).isOf(b):pos;
+        });
+        walk(old);
+        System.err.println("3.28: custom block protected, beach and ship accessible from spawn");
+    }
+
     public static void main(String[] args) throws Exception {
         var w=new ServerWorld();
         var plaza=new SkyPlaza(w,0,0);
@@ -268,6 +339,7 @@ class Export {
             assert !w.getBlockState(new BlockPos(x,FLOOR,z)).isAir();
         for(int y=3;y<=4;y++) assert w.getBlockState(new BlockPos(0,FLOOR+y,0)).isAir();
         walk(w);
+        coast(w);
         upgradeHarbour(w);
         upgrade325(w);
         var previous=new ServerWorld();
@@ -299,6 +371,7 @@ class Export {
         var hall=new ServerWorld();
         var complete=CasinoHall.plan();
         complete.blocks.putAll(CasinoHall.decor().blocks);
+        Waterfront.plan().blocks.forEach((p,b)->complete.blocks.replace(p,b));
         complete.blocks.forEach((p,b)->{
             BlockPos pos=p.add(0,FLOOR,0);
             assert w.getBlockState(pos).isOf(b):pos;
@@ -354,12 +427,13 @@ class Export {
             dump("Паркур · "+course.region(),track,FLOOR);
         }
 // PLANS
-        String[] maps={"Колизей","Руины","Бастион"};
-        for(int i=0;i<3;i++){
+        String[] maps={"Колизей","Руины","Бастион","Ледяной храм"};
+        for(int i=0;i<4;i++){
             var arena=new ServerWorld();
             ArenaMaps.build(i,arena,0,0);
             duelRoutes(i,arena);
             dump("Дуэль · "+maps[i],arena,ArenaMaps.FY);
         }
+        city();
     }
 }

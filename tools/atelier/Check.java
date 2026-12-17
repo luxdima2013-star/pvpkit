@@ -170,7 +170,7 @@ class Check {
             for(int f=1;f<=2;f++){free(f,0,1);free(f,0,2);}
         }
     }
-    for(int i=0;i<3;i++){
+    for(int i=0;i<4;i++){
         name="arena "+i;
         ServerWorld w=new ServerWorld();
         w.setBlockState(new BlockPos(0,196,0),Blocks.BEDROCK.getDefaultState(),0);

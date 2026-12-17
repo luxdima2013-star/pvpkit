@@ -18,7 +18,7 @@ calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
 export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
 src=export
-for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall']:
+for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall','Waterfront','City','WaveBuild']:
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
@@ -57,6 +57,7 @@ enum Direction {
 record BlockPos(int x,int y,int z) {
     int getX(){return x;} int getY(){return y;} int getZ(){return z;}
     BlockPos add(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}
+    BlockPos up(){return up(1);} BlockPos up(int n){return add(0,n,0);}
     BlockPos offset(Direction d){return add(d.x,0,d.z);}
 }
 class ServerWorld {
@@ -103,6 +104,6 @@ for scene in scenes:
 html=(base/'viewer.html').read_text()
 data=json.dumps(scenes,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
 labels=re.findall(r'sign\(world,"\w+","([^"]+)","(\w+)",([-.\d]+),([-.\d]+),([-.\d]+),([.\d]+)f\);',read('Hub'))
-assert len(labels)==5
+assert len(labels)==6
 signs=json.dumps([[name,colour,*map(float,xyz)] for name,colour,*xyz in labels],ensure_ascii=False)
 target.write_text(html.replace('/*DATA*/[]',data).replace('/*SIGNS*/[]',signs),encoding='utf8')

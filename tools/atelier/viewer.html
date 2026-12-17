@@ -15,7 +15,7 @@ footer{line-height:1.55}#stats{flex:1}#controls button{flex:auto}
 @media(max-width:550px){main{padding:10px;gap:9px}button{padding:7px 10px}#controls{gap:5px}canvas{height:48dvh}footer{font-size:12px}}
 </style>
 <main>
-<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 3.26</small></header>
+<header><strong>MIROK</strong><small>МАСТЕРСКАЯ &nbsp; / &nbsp; 3.29</small></header>
 <section id="browse"><button id="homes">Новинки</button><button id="town">Спавн</button><button id="courts">Арены</button><button id="jumps">Паркур</button></section>
 <section><button id="prev" aria-label="Предыдущая">‹</button><select id="models" aria-label="Постройка"></select><button id="next" aria-label="Следующая">›</button></section>
 <canvas id="view"></canvas>
@@ -31,11 +31,11 @@ footer{line-height:1.55}#stats{flex:1}#controls button{flex:auto}
 </main>
 <script>
 const scenes=/*DATA*/[],signs=/*SIGNS*/[];
-scenes.splice(4,0,...scenes.splice(-3));
+scenes.splice(4,0,...scenes.splice(-5));
 const additions=['Дом капитана','Альпийское шале','Библиотека часовщика','Пекарня с террасой','Зимний сад','Мост фонарей'];
 const newScenes=additions.map(name=>scenes.splice(scenes.findIndex(s=>s.name===name),1)[0]);
-scenes.splice(7,0,...newScenes);
-const categories={town:0,courts:3,homes:7,jumps:13};
+scenes.splice(9,0,...newScenes);
+const categories={town:0,courts:3,homes:9,jumps:15};
 const el=id=>document.getElementById(id),canvas=el('view'),ctx=canvas.getContext('2d'),sel=el('models'),slice=el('slice');
 scenes.forEach((s,i)=>sel.add(new Option(s.name,i)));
 let index=0,turn=0,zoom=1,plan=false,only=false,dx=0,dy=0,bounds,queued=false;
@@ -46,7 +46,7 @@ function refresh(){
 function choose(n){
  index=(n+scenes.length)%scenes.length;sel.value=index;
  for(const [key,i] of Object.entries(categories)){
-   const active=index<3?'town':index<7?'courts':index<13?'homes':index<19?'jumps':'';
+   const active=index<3?'town':index<9?'courts':index>=15&&index<21?'jumps':'homes';
    el(key).classList.toggle('active',key===active);
    el(key).onclick=()=>choose(i);
  }
@@ -57,6 +57,9 @@ function choose(n){
  turn=0;zoom=1;plan=only=false;dx=dy=0;setEye(-1);refresh()
 }
 const colors=[
+ [/^SAND$/,0xf7dba1],[/LIGHT_GRAY_CONCRETE/,0xb6b8bf],[/^GRAY_CONCRETE/,0x5d6370],
+ [/LIGHT_BLUE_STAINED_GLASS/,0x89dcff],[/BLACK_STAINED_GLASS/,0x243b51],[/BLUE_ICE/,0x3891df],
+ [/BROWN_TERRACOTTA/,0x643a2d],[/JUNGLE_LOG/,0x935c3f],[/MELON/,0x87bf3e],[/PUMPKIN/,0xeb8b29],
  [/OXIDIZED/,0x39a394],[/CHERRY_FENCE/,0xe8a9b5],[/STRIPPED_BIRCH/,0xf4dd96],
  [/HONEYCOMB/,0xe79a31],[/CAKE/,0xffefcf],[/GRAVEL/,0x968982],[/LODESTONE/,0x828995],
  [/LIME_STAINED/,0x85e056],[/BLUE_WOOL/,0x2d5a99],[/TUFF/,0x667772],
@@ -82,16 +85,18 @@ function paint(name){
  return [1,.83,.62].map(f=>'rgb('+[16,8,0].map(k=>Math.floor((c>>k&255)*f)).join(',')+')')
 }
 // Fixed viewpoints use the same exported blocks. A small voxel grid makes this work offline without WebGL.
-const harbourEyes=[['Спавн',.5,4.62,.5,0,0],['Разминка',2.5,4.62,.45,88,15],
+const harbourEyes=[['Спавн',.5,4.62,.5,0,0],['Паркур',2.5,4.62,.45,70,20],
  ['Набережная',.5,4.62,-9.5,0,23],['Беседка',20.5,10.62,8.5,-115,0]];
 function viewpoints(){
  const n=scenes[index].name;
- if(index>=7 && index<10)return [['Фасад',.5,1.62,-11,0,24],['Вход',.5,1.62,4.2,-8,0],['Лестница',-2.95,1.62,4.1,0,27],['Наверху',-2.5,6.62,10.65,95,-3]];
- if(index===10)return [['Терраса',.5,1.62,-7,0,15],['Пекарня',.5,1.62,5.25,0,0]];
- if(index===11)return [['Фасад',.5,1.62,-9,0,18],['Водоём',.5,1.62,1.4,0,7]];
- if(index===12)return [['Ворота',.5,1.62,-5,0,18],['На мосту',.5,4.62,5,0,0]];
+ if(index>=9 && index<12)return [['Фасад',.5,1.62,-11,0,24],['Вход',.5,1.62,4.2,-8,0],['Лестница',-2.95,1.62,4.1,0,27],['Наверху',-2.5,6.62,10.65,95,-3]];
+ if(index===12)return [['Терраса',.5,1.62,-7,0,15],['Пекарня',.5,1.62,5.25,0,0]];
+ if(index===13)return [['Фасад',.5,1.62,-9,0,18],['Водоём',.5,1.62,1.4,0,7]];
+ if(index===14)return [['Ворота',.5,1.62,-5,0,18],['На мосту',.5,4.62,5,0,0]];
  if(n.startsWith('Паркур'))return [['На старте',-29.5,6.62,-29.5,45,2],['По краю',-30,7,-24,180,14]];
- if(index<2)return harbourEyes;
+ if(index===8)return [['Самолёт',-12.5,2.62,-8,158,14],['Проспект',.5,2.62,.5,68,16],['Обвал',1.5,2.62,12.5,0,20]];
+ if(index===1)return [...harbourEyes,['Причал',-50.5,4.62,.5,-90,22],['Пляж',-57.5,3.62,-4,10,5],['На палубе',-72,6.62,-4,170,23]];
+ if(index===0)return harbourEyes;
  if(index===2)return [['У входа',.5,4.62,-8,0,28],['Автоматы',.5,4.62,8.5,0,0],['Игровой зал',.5,4.62,14.5,0,0]];
  if(index===3)return [['Сбор',168.5,2.62,168.5,135,0],['У ворот',168.5,2.62,152.5,0,3],['Холм',177.5,5.62,177.5,-135,-8]];
  if(n.startsWith('Дуэль'))return [['Старт',n.endsWith('Бастион')?.5:-16.5,2.62,n.endsWith('Бастион')?-16.5:.5,n.endsWith('Бастион')?0:90,4],['Центр',.5,2.62,.5,33,12]];
@@ -101,7 +106,7 @@ let eye=-1,grid;
 function setEye(value){
  const choices=viewpoints();
  eye=value;
- el('level').hidden=eye>=0 || index<7 || index>9;
+ el('level').hidden=eye>=0 || index<9 || index>11;
  el('level').textContent=+slice.value===1?'Этаж 2':'Этаж 1';
  el('eye').hidden=!choices.length;
  el('eye').textContent=eye<0?'С земли':'К модели';
@@ -153,6 +158,12 @@ function fromGround(scene,w,h){
    }
    const k=4*(row*W+col),fog=id?Math.max(0,Math.min(.5,(dist-14)/80)):1;
    const ink=inks[id],sky=Math.min(1,Math.max(0,vy));
+   if(index===8){
+    pix[k]=ink[0]*shade*(1-fog)+19*fog;
+    pix[k+1]=ink[1]*shade*(1-fog)+30*fog;
+    pix[k+2]=ink[2]*shade*(1-fog)+59*fog;pix[k+3]=255;
+    continue;
+   }
    pix[k]=ink[0]*shade*(1-fog)+(190-sky*84)*fog;
    pix[k+1]=ink[1]*shade*(1-fog)+(225-sky*65)*fog;
    pix[k+2]=ink[2]*shade*(1-fog)+255*fog;pix[k+3]=255;
