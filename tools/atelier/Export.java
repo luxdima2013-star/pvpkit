@@ -162,7 +162,13 @@ class Export {
             if(r==Waves.BLUE || r==Waves.BLUE+1 || h>0 && !(Math.abs(x)==10 && Math.abs(z)==10))
                 assert path.contains(start.add(x,h,z)):x+","+z;
         }
-        System.err.println("Waves: 12 gates, both tide rings and all terraces reachable");
+        for(var goal:java.util.List.of(Waves.Goal.HOLD,Waves.Goal.RELAY))for(int turn=0;turn<4;turn++){
+            var stage=new Waves.Stage(Waves.ALL[1],goal,turn,1);
+            var objective=new Waves.Objective(stage);
+            for(int x=-16;x<=16;x++)for(int z=-16;z<=16;z++)if(objective.onPoint(x,z))
+                assert path.contains(start.add(x,0,z)):"Objective "+goal+" blocked at "+x+","+z;
+        }
+        System.err.println("Waves: 12 gates, 8 objective areas, both tide rings and all terraces reachable");
     }
 
     static void duelRoutes(int i,ServerWorld arena){
