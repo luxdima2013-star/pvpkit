@@ -22,6 +22,7 @@ for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0').replace('net.minecraft.world.chunk.ChunkStatus.FULL','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
+    s=s.replace('import com.example.pvpkit.mixin.ChunkAccess;','')
     src+=s
     s=re.sub(r'import net\..*;','',s).replace('net.minecraft.util.math.Direction','Direction').replace('net.minecraft.block.FarmlandBlock','FarmlandBlock').replace('net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()', 'java.nio.file.Path.of(".")')
     (root/(f+'.java')).write_text(s)
@@ -60,7 +61,10 @@ record BlockPos(int x,int y,int z) {
     BlockPos up(){return up(1);} BlockPos up(int n){return add(0,n,0);}
     BlockPos offset(Direction d){return add(d.x,0,d.z);}
 }
-class ServerWorld {
+interface ChunkAccess {
+    java.util.concurrent.CompletableFuture<?> pvpkit$requestChunk(int x,int z,int status,boolean create);
+}
+class ServerWorld implements ChunkAccess {
     ServerWorld getWorldBorder(){return this;}
     boolean contains(BlockPos pos){return true;}
     int getTopYInclusive(){return 319;} BlockPos heightOverride;
@@ -68,7 +72,7 @@ class ServerWorld {
         return heightOverride!=null && heightOverride.x()==x && heightOverride.z()==z?heightOverride.y()+1:180;
     }
     ServerWorld getChunkManager(){return this;}
-    java.util.concurrent.CompletableFuture<?> getChunkFuture(int x,int z,int status,boolean create){
+    public java.util.concurrent.CompletableFuture<?> pvpkit$requestChunk(int x,int z,int status,boolean create){
         return java.util.concurrent.CompletableFuture.completedFuture(this);
     }
     Map<BlockPos,BlockState> map=new HashMap<>();
