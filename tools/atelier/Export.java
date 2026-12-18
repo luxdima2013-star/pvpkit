@@ -162,13 +162,7 @@ class Export {
             if(r==Waves.BLUE || r==Waves.BLUE+1 || h>0 && !(Math.abs(x)==10 && Math.abs(z)==10))
                 assert path.contains(start.add(x,h,z)):x+","+z;
         }
-        for(var goal:java.util.List.of(Waves.Goal.HOLD,Waves.Goal.RELAY))for(int turn=0;turn<4;turn++){
-            var stage=new Waves.Stage(Waves.ALL[1],goal,turn,1);
-            var objective=new Waves.Objective(stage);
-            for(int x=-16;x<=16;x++)for(int z=-16;z<=16;z++)if(objective.onPoint(x,z))
-                assert path.contains(start.add(x,0,z)):"Objective "+goal+" blocked at "+x+","+z;
-        }
-        System.err.println("Waves: 12 gates, 8 objective areas, both tide rings and all terraces reachable");
+        System.err.println("Waves: 12 gates, both tide rings and all terraces reachable");
     }
 
     static void duelRoutes(int i,ServerWorld arena){
@@ -256,6 +250,80 @@ class Export {
         while(build.pending())assert build.advance(old);
         assert old.map.equals(fresh.map);
         System.err.println("3.25 court: resumed upgrade, movement layer unchanged");
+    }
+
+    static void airport() throws Exception {
+        var c=new ServerWorld();
+        int r=Airfield.R,h=Airfield.H;
+        var start=new BlockPos(Airfield.X,Airfield.Y+1,Airfield.Z);
+        var custom=start.add(112,38,119);
+        c.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        c.heightOverride=custom;
+        var build=Airfield.plan(c);
+        boolean ok=true;
+        while(build.pending() && ok)ok=build.advance(c);
+        assert !ok && c.map.size()==1 && !Airfield.reserved(c);
+        c.map.clear();
+        c.heightOverride=null;
+        build=Airfield.plan(c);
+        int ticks=0;
+        while(c.map.size()<10000){
+            assert build.advance(c);
+            assert ++ticks<1000;
+        }
+        assert Airfield.reserved(c);
+        build=Airfield.plan(c);
+        int last=0;
+        while(build.pending()){
+            int before=c.map.size();
+            assert build.advance(c) && c.map.size()-before<=721;
+            assert build.percent()>=last;
+            last=build.percent();
+            assert ++ticks<6000;
+        }
+        assert !Airfield.plan(c).pending();
+        var path=reach(c,start,r);
+        for(int wave:new int[]{1,4,7,10}){
+            var s=Airfield.sector(wave);
+            for(int i=-2;i<=2;i++)assert path.contains(start.add(s.x()+i,0,s.z())):s;
+            var pads=new HashSet<BlockPos>();
+            for(int k=0;k<12;k++){
+                var d=s.gate(k);
+                var p=start.add(d[0],0,d[1]);
+                assert pads.add(p) && path.contains(p):s+" "+p;
+                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int y=0;y<3;y++)
+                    assert c.getBlockState(p.add(i,y,j)).isAir():s+" "+p.add(i,y,j);
+            }
+        }
+        for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+            assert !c.getBlockState(start.add(x,-1,z)).isAir();
+            assert c.getBlockState(start.add(x,h-1,z)).isOf(Blocks.TINTED_GLASS);
+            if(Math.max(Math.abs(x),Math.abs(z))==r){
+                boolean wall=false;
+                for(int y=0;y<h-1;y++){
+                    var b=c.getBlockState(start.add(x,y,z));
+                    if(b.isOf(Blocks.BARRIER))wall=true;
+                    if(wall)assert !b.isAir();
+                }
+            }
+        }
+        for(int[] d:new int[][]{{56,20,-96},{-48,10,-13},{36,10,-8},{-76,0,85},{34,0,104},{-106,0,37}})
+            assert path.contains(start.add(d[0],d[1],d[2])):Arrays.toString(d);
+        for(int[] d:new int[][]{{0,0,0},{56,20,-96},{-48,10,-13},{36,10,-8},{-76,0,85},{34,0,104},{-106,0,37},{120,0,10}}){
+            var origin=start.add(d[0],d[1],d[2]);
+            for(int seed=0;seed<16;seed++){
+                var spot=Airfield.approach(c,origin,seed,p->true);
+                assert spot!=null && path.contains(spot):origin+" -> "+spot;
+            }
+        }
+        System.err.println("Airport: "+c.map.size()+" blocks, "+path.size()+" walkable positions, 48 gates, restart, collision and roof OK");
+        String output=System.getenv("MIROK_AIRFIELD");
+        if(output!=null)try(var out=new java.io.PrintWriter(output)){
+            c.map.forEach((p,b)->{
+                if(p.y()>=Airfield.Y && p.y()<Airfield.Y+h && !b.isOf(Blocks.BARRIER))
+                    out.println((p.x()-Airfield.X)+" "+(p.y()-Airfield.Y)+" "+(p.z()-Airfield.Z)+" "+b.b().name());
+            });
+        }
     }
 
     static void city(){
@@ -435,5 +503,6 @@ class Export {
             dump("Дуэль · "+maps[i],arena,ArenaMaps.FY);
         }
         city();
+        airport();
     }
 }

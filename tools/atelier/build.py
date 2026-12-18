@@ -18,9 +18,9 @@ calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
 export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
 src=export
-for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall','Waterfront','City','WaveBuild']:
+for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall','Waterfront','City','Airfield','WaveBuild']:
     s=read(f)
-    s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0')
+    s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0').replace('net.minecraft.world.chunk.ChunkStatus.FULL','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
     src+=s
     s=re.sub(r'import net\..*;','',s).replace('net.minecraft.util.math.Direction','Direction').replace('net.minecraft.block.FarmlandBlock','FarmlandBlock').replace('net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()', 'java.nio.file.Path.of(".")')
@@ -63,7 +63,14 @@ record BlockPos(int x,int y,int z) {
 class ServerWorld {
     ServerWorld getWorldBorder(){return this;}
     boolean contains(BlockPos pos){return true;}
-    int getTopYInclusive(){return 319;} int getTopY(int t,int x,int z){return 180;}
+    int getTopYInclusive(){return 319;} BlockPos heightOverride;
+    int getTopY(int t,int x,int z){
+        return heightOverride!=null && heightOverride.x()==x && heightOverride.z()==z?heightOverride.y()+1:180;
+    }
+    ServerWorld getChunkManager(){return this;}
+    java.util.concurrent.CompletableFuture<?> getChunkFuture(int x,int z,int status,boolean create){
+        return java.util.concurrent.CompletableFuture.completedFuture(this);
+    }
     Map<BlockPos,BlockState> map=new HashMap<>();
     void setBlockState(BlockPos p, BlockState b,int flag){map.put(p,b);}
     BlockState getBlockState(BlockPos p){return map.getOrDefault(p,Blocks.AIR.getDefaultState());}
