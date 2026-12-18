@@ -18,7 +18,7 @@ calls='\n'.join(f'        plan({title}, {fn});' for title,fn in plans)
 export=(base/'Export.java').read_text().replace('// PLANS',calls)
 (root/'Export.java').write_text(export)
 src=export
-for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall','Waterfront','City','Airfield','WaveBuild']:
+for f in ['Structures','Estates','Landmarks','HarbourHomes','Details','ArenaMaps','SkyPlaza','Port','JumpCourse','Simple','TrialCourt','Waves','CasinoHall','Waterfront','City','Airfield','Tenements','WaveBuild']:
     s=read(f)
     s=s.replace('net.minecraft.world.Heightmap.Type.WORLD_SURFACE','0').replace('net.minecraft.world.chunk.ChunkStatus.FULL','0')
     s=s.replace('net.minecraft.state.property.Properties.PERSISTENT','Properties.PERSISTENT')
@@ -47,7 +47,7 @@ record BlockState(Block b,Direction dir) {
 }
 enum Direction {
     N(0,-1), E(1,0), S(0,1), W(-1,0), UP(0,0);
-    int x,z;
+    static final Direction NORTH=N,EAST=E,SOUTH=S,WEST=W; int x,z;
     Direction(int x,int z){this.x=x;this.z=z;}
     int getOffsetX(){return x;}
     int getOffsetZ(){return z;}
@@ -68,8 +68,9 @@ class ServerWorld implements ChunkAccess {
     ServerWorld getWorldBorder(){return this;}
     boolean contains(BlockPos pos){return true;}
     int getTopYInclusive(){return 319;} BlockPos heightOverride;
+    int generatedTop=180;
     int getTopY(int t,int x,int z){
-        return heightOverride!=null && heightOverride.x()==x && heightOverride.z()==z?heightOverride.y()+1:180;
+        return heightOverride!=null && heightOverride.x()==x && heightOverride.z()==z?heightOverride.y()+1:generatedTop;
     }
     ServerWorld getChunkManager(){return this;}
     public java.util.concurrent.CompletableFuture<?> pvpkit$requestChunk(int x,int z,int status,boolean create){

@@ -252,9 +252,51 @@ class Export {
         System.err.println("3.25 court: resumed upgrade, movement layer unchanged");
     }
 
+    static void upgradeAirport(ServerWorld fresh){
+        var old=new ServerWorld();
+        int r=Airfield.R;
+        var centre=new BlockPos(Airfield.X,Airfield.Y,Airfield.Z);
+        var original=Airfield.plan(old);
+        for(int i=0;!original.design330(i);i++)assert i<60;
+        for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y=0;y<=Airfield.H;y++){
+            var block=original.at(x,y,z);
+            if(block!=null)old.map.put(centre.add(x,y,z),block.getDefaultState());
+        }
+        var mark=centre.add(0,-1,0);
+        old.map.put(mark,Blocks.CRYING_OBSIDIAN.getDefaultState());
+        assert old.map.size()==382925;
+        old.generatedTop=Airfield.Y+Airfield.H+1;
+        var roof=centre.add(0,Airfield.H,0);
+        var custom=centre.add(135,12,56);
+        old.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var build=Airfield.plan(old);
+        boolean ok=true;
+        while(ok && build.pending())ok=build.advance(old);
+        assert !ok && old.map.size()==382926 && old.getBlockState(custom).isOf(Blocks.DIAMOND_BLOCK);
+        assert old.getBlockState(mark).isOf(Blocks.CRYING_OBSIDIAN);
+        old.map.remove(custom);
+        build=Airfield.plan(old);
+        int ticks=0;
+        while(build.percent()<44){
+            assert build.advance(old);
+            assert ++ticks<4000;
+        }
+        assert old.getBlockState(mark).isOf(Blocks.OBSIDIAN);
+        // Interrupt an in-place conversion with one updated wing and one legacy wing.
+        build=Airfield.plan(old);
+        while(build.pending()){
+            assert build.advance(old);
+            assert ++ticks<8000;
+        }
+        old.map.values().removeIf(BlockState::isAir);
+        assert old.getBlockState(roof).isOf(Blocks.TINTED_GLASS);
+        assert !Airfield.plan(old).pending() && old.map.equals(fresh.map):"Airport upgrade mismatch";
+        System.err.println("Airport: 3.30.0 in-place expansion matches fresh map, collision and interrupted upgrade OK");
+    }
+
     static void airport() throws Exception {
         var c=new ServerWorld();
-        int r=Airfield.R,h=Airfield.H;
+        int r=Airfield.R,rx=Airfield.RX,h=Airfield.H;
         var start=new BlockPos(Airfield.X,Airfield.Y+1,Airfield.Z);
         var custom=start.add(112,38,119);
         c.map.put(custom,Blocks.DIAMOND_BLOCK.getDefaultState());
@@ -282,8 +324,8 @@ class Export {
             assert ++ticks<6000;
         }
         assert !Airfield.plan(c).pending();
-        var path=reach(c,start,r);
-        for(int wave:new int[]{1,4,7,10}){
+        var path=reach(c,start,rx);
+        for(int wave:new int[]{1,3,4,6,7,10}){
             var s=Airfield.sector(wave);
             for(int i=-2;i<=2;i++)assert path.contains(start.add(s.x()+i,0,s.z())):s;
             var pads=new HashSet<BlockPos>();
@@ -295,16 +337,17 @@ class Export {
                     assert c.getBlockState(p.add(i,y,j)).isAir():s+" "+p.add(i,y,j);
             }
         }
-        for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+        for(int x=-rx;x<=rx;x++)for(int z=-r;z<=r;z++){
             assert !c.getBlockState(start.add(x,-1,z)).isAir();
             assert c.getBlockState(start.add(x,h-1,z)).isOf(Blocks.TINTED_GLASS);
-            if(Math.max(Math.abs(x),Math.abs(z))==r){
+            if(Math.abs(x)==rx || Math.abs(z)==r){
                 boolean wall=false;
                 for(int y=0;y<h-1;y++){
                     var b=c.getBlockState(start.add(x,y,z));
                     if(b.isOf(Blocks.BARRIER))wall=true;
                     if(wall)assert !b.isAir();
                 }
+                assert wall;
             }
         }
         for(int[] d:new int[][]{{56,20,-96},{-48,10,-13},{36,10,-8},{-76,0,85},{34,0,104},{-106,0,37}})
@@ -316,7 +359,15 @@ class Export {
                 assert spot!=null && path.contains(spot):origin+" -> "+spot;
             }
         }
-        System.err.println("Airport: "+c.map.size()+" blocks, "+path.size()+" walkable positions, 48 gates, restart, collision and roof OK");
+        for(int[] d:new int[][]{{-149,-46,5},{-148,82,5},{-96,40,9},{-96,-50,11},
+                {149,-50,9},{149,9,5},{96,-50,9},{96,36,5}}){
+            for(int f=0;f<=d[2];f++){
+                var landing=start.add(d[0]+Integer.signum(d[0])*3,f*6,d[1]);
+                assert path.contains(landing):"Missing stair landing "+landing;
+            }
+        }
+        System.err.println("Airport: "+c.map.size()+" blocks, "+path.size()+" walkable positions, 72 gates, restart, collision and roof OK");
+        upgradeAirport(c);
         String output=System.getenv("MIROK_AIRFIELD");
         if(output!=null)try(var out=new java.io.PrintWriter(output)){
             c.map.forEach((p,b)->{
