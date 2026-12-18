@@ -424,6 +424,28 @@ class Export {
         var path=reach(w,new BlockPos(0,FLOOR+3,0),WEST);
         for(var p:List.of(new BlockPos(-48,FLOOR+2,0),new BlockPos(-54,FLOOR+2,7),new BlockPos(-74,FLOOR+5,0)))
             assert path.contains(p):p;
+        for(int[] d:new int[][]{{-Lagoon.ARRIVAL,3,Lagoon.DECK_Z},{107,3,26},{108,3,23},{104,3,23},{100,3,23},{65,3,17},{80,5,26},{111,3,26},{128,8,7},{130,8,-22},{137,8,9}})
+            assert path.contains(new BlockPos(-d[0],FLOOR+d[1],d[2])):Arrays.toString(d);
+        var bay=new ServerWorld();
+        w.map.forEach((p,b)->{if(p.x()>=-R)bay.map.put(p,b);});
+        Waterfront.classic().blocks.forEach((p,b)->bay.map.put(p.add(0,FLOOR,0),b.getDefaultState()));
+        var marker=new BlockPos(0,FLOOR-1,0);
+        bay.map.put(marker,Blocks.WAXED_OXIDIZED_COPPER.getDefaultState());
+        var playerBlock=new BlockPos(-88,FLOOR+7,-12);
+        bay.map.put(playerBlock,Blocks.DIAMOND_BLOCK.getDefaultState());
+        var extension=new SkyPlaza(bay,0,0);
+        assert extension.originalBay();
+        extension.begin();
+        assert !extension.advance(9000) && extension.expanding();
+        new SkyPlaza(bay,0,0).build();
+        assert extension.ready() && bay.getBlockState(playerBlock).isOf(Blocks.DIAMOND_BLOCK);
+        w.map.forEach((p,b)->{if(!p.equals(playerBlock))assert bay.getBlockState(p).equals(b):p;});
+        walk(bay);
+        String out=System.getenv("MIROK_COAST");
+        if(out!=null)try(var writer=new java.io.PrintWriter(out)){
+            w.map.forEach((p,b)->{if(!b.isAir() && !b.isOf(Blocks.BARRIER))
+                writer.println(p.x()+" "+(p.y()-FLOOR)+" "+p.z()+" "+b.b().name());});
+        }catch(java.io.IOException e){throw new RuntimeException(e);}
         // The build may have been interrupted after the old wall was removed.
         var old=new ServerWorld();
         for(var plan:List.of(Port.plan(),Port.terraces(),CasinoHall.plan(),Port.festival(),CasinoHall.decor()))
